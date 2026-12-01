@@ -1,7 +1,7 @@
 //! Unit and headless viewport tests for `earfun_studio::ui`.
 
 use super::*;
-use eframe::egui::{Color32, Key};
+use eframe::egui::Key;
 
 #[test]
 fn test_headless_ui_renders_all_pages_and_compact_viewports() {
@@ -91,7 +91,9 @@ fn summary_stays_on_one_row_at_fractional_display_sizes() {
             .iter()
             .filter_map(|shape| {
                 if let egui::Shape::Rect(rect) = &shape.shape {
-                    if rect.fill == Color32::WHITE && (rect.rect.height() - 106.0).abs() < 0.01 {
+                    if rect.fill == super::theme::Palette::light().card_bg
+                        && (rect.rect.height() - 106.0).abs() < 0.01
+                    {
                         return Some(rect.rect);
                     }
                 }
@@ -634,7 +636,8 @@ fn test_english_ui_renders_all_pages_and_summary_fits() {
             .iter()
             .filter_map(|shape| match &shape.shape {
                 egui::Shape::Rect(rect)
-                    if rect.fill == Color32::WHITE && (rect.rect.height() - 106.0).abs() < 0.01 =>
+                    if rect.fill == super::theme::Palette::light().card_bg
+                        && (rect.rect.height() - 106.0).abs() < 0.01 =>
                 {
                     Some(rect.rect)
                 }

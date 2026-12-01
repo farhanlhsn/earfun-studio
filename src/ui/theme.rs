@@ -1,5 +1,6 @@
-//! EarFun Studio Design System: semantic Light & Dark palettes, cached typography,
-//! spacing tokens, elevation shadows, and global `egui` visual configuration.
+//! EarFun Studio "studio console" design system: paper & ink (Light) / graphite & bone
+//! (Dark) palettes with a signal-orange accent, machined radii, flat hairline panels,
+//! mono readouts, and global `egui` visual configuration.
 
 use crate::settings::ThemeMode;
 use eframe::egui::{
@@ -17,45 +18,27 @@ static FAMILY_SEMIBOLD: LazyLock<FontFamily> =
     LazyLock::new(|| FontFamily::Name("SemiBold".into()));
 static FAMILY_BOLD: LazyLock<FontFamily> = LazyLock::new(|| FontFamily::Name("Bold".into()));
 
-// Layout & radius scale tokens
-pub const RADIUS_CARD: f32 = 18.0;
-pub const RADIUS_CTRL: f32 = 10.0;
-pub const RADIUS_PILL: f32 = 16.0;
+// Layout & radius scale tokens. The "studio console" look uses tight, machined corners
+// instead of soft pills: panels read like hardware faceplates, controls like keys.
+pub const RADIUS_CARD: f32 = 6.0;
+pub const RADIUS_CTRL: f32 = 4.0;
+pub const RADIUS_PILL: f32 = 3.0;
 pub const CTRL_HEIGHT: f32 = 31.0;
 
-// Legacy light-mode constants kept for external compatibility
-pub const BG_MID: Color32 = Color32::from_rgb(233, 239, 248);
-pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(26, 31, 44);
-pub const TEXT_SUBTITLE: Color32 = Color32::from_rgb(94, 102, 122);
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(134, 142, 162);
-pub const ACCENT_BLUE: Color32 = Color32::from_rgb(76, 108, 212);
-pub const ACCENT_INDIGO: Color32 = Color32::from_rgb(54, 80, 168);
-pub const PRIMARY_BTN_BG: Color32 = Color32::from_rgb(68, 98, 198);
-pub const PRIMARY_BTN_HOVER: Color32 = Color32::from_rgb(56, 84, 182);
-pub const CARD_BORDER: Color32 = Color32::from_rgb(225, 232, 244);
-pub const ROW_DIVIDER: Color32 = Color32::from_rgb(236, 240, 248);
-pub const CTRL_BG: Color32 = Color32::from_rgb(243, 246, 252);
-pub const CTRL_BG_HOVER: Color32 = Color32::from_rgb(232, 238, 250);
-pub const CTRL_BORDER: Color32 = Color32::from_rgb(218, 226, 240);
-pub const SUCCESS_BG: Color32 = Color32::from_rgb(232, 247, 239);
-pub const SUCCESS_BORDER: Color32 = Color32::from_rgb(186, 227, 205);
-pub const SUCCESS_TEXT: Color32 = Color32::from_rgb(32, 112, 74);
-pub const WARN_BG: Color32 = Color32::from_rgb(254, 246, 231);
-pub const WARN_BORDER: Color32 = Color32::from_rgb(241, 214, 168);
-pub const WARN_TEXT: Color32 = Color32::from_rgb(152, 92, 22);
-pub const DANGER_BG: Color32 = Color32::from_rgb(254, 241, 240);
-pub const DANGER_BORDER: Color32 = Color32::from_rgb(240, 204, 201);
-pub const DANGER_TEXT: Color32 = Color32::from_rgb(172, 58, 54);
-pub const INFO_BG: Color32 = Color32::from_rgb(234, 240, 253);
-pub const INFO_BORDER: Color32 = Color32::from_rgb(196, 210, 244);
+const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
+    Color32::from_rgb(r, g, b)
+}
 
-/// Semantic color palette adapting cleanly between Light and Dark desktop themes.
+/// Semantic color palette: warm paper & ink (Light) or graphite & bone (Dark),
+/// with a single "signal orange" accent and phosphor-green status LEDs.
 #[derive(Debug, Clone, Copy)]
 pub struct Palette {
     pub is_dark: bool,
     pub bg_top_left: Color32,
     pub bg_mid: Color32,
     pub bg_bot_right: Color32,
+    /// Engineering-paper dot grid painted over the window background.
+    pub bg_dot: Color32,
     pub sidebar_bg: Color32,
     pub footer_bg: Color32,
     pub card_bg: Color32,
@@ -67,6 +50,10 @@ pub struct Palette {
     pub text_muted: Color32,
     pub accent: Color32,
     pub accent_strong: Color32,
+    /// High-contrast "ink" fill for selected segments and hard shadows.
+    pub ink: Color32,
+    /// Text drawn on top of `ink`.
+    pub on_ink: Color32,
     pub primary_bg: Color32,
     pub primary_hover: Color32,
     pub primary_disabled_bg: Color32,
@@ -103,106 +90,114 @@ pub struct Palette {
 
 impl Palette {
     pub fn light() -> Self {
+        let ink = rgb(28, 26, 23);
         Self {
             is_dark: false,
-            bg_top_left: Color32::from_rgb(228, 235, 247),
-            bg_mid: BG_MID,
-            bg_bot_right: Color32::from_rgb(236, 233, 247),
-            sidebar_bg: Color32::from_rgba_unmultiplied(255, 255, 255, 244),
-            footer_bg: Color32::from_rgba_unmultiplied(255, 255, 255, 212),
-            card_bg: Color32::WHITE,
-            card_subtle_bg: Color32::from_rgb(246, 248, 253),
-            card_border: CARD_BORDER,
-            row_divider: ROW_DIVIDER,
-            text_primary: TEXT_PRIMARY,
-            text_subtitle: TEXT_SUBTITLE,
-            text_muted: TEXT_MUTED,
-            accent: ACCENT_BLUE,
-            accent_strong: ACCENT_INDIGO,
-            primary_bg: PRIMARY_BTN_BG,
-            primary_hover: PRIMARY_BTN_HOVER,
-            primary_disabled_bg: Color32::from_rgb(218, 226, 240),
-            primary_disabled_fg: Color32::from_rgb(98, 108, 132),
-            ctrl_bg: CTRL_BG,
-            ctrl_hover: CTRL_BG_HOVER,
-            ctrl_border: CTRL_BORDER,
-            input_bg: Color32::from_rgb(248, 250, 254),
-            badge_icon_bg: Color32::from_rgb(235, 241, 253),
-            nav_active_bg: Color32::from_rgb(231, 238, 253),
-            nav_active_border: Color32::from_rgb(194, 208, 242),
-            nav_hover_bg: Color32::from_rgb(242, 246, 253),
-            chip_active_bg: Color32::from_rgb(228, 236, 253),
-            track_bg: Color32::from_rgb(226, 232, 244),
-            success_bg: SUCCESS_BG,
-            success_border: SUCCESS_BORDER,
-            success_text: SUCCESS_TEXT,
-            warn_bg: WARN_BG,
-            warn_border: WARN_BORDER,
-            warn_text: WARN_TEXT,
-            danger_bg: DANGER_BG,
-            danger_border: DANGER_BORDER,
-            danger_text: DANGER_TEXT,
-            info_bg: INFO_BG,
-            info_border: INFO_BORDER,
-            info_text: ACCENT_INDIGO,
-            chart_bg: Color32::from_rgb(247, 250, 255),
-            chart_border: Color32::from_rgb(226, 234, 247),
-            chart_grid: Color32::from_rgb(232, 238, 249),
-            chart_zero: Color32::from_rgb(198, 212, 238),
-            chart_fill_top: Color32::from_rgba_unmultiplied(76, 108, 212, 38),
-            chart_fill_zero: Color32::from_rgba_unmultiplied(76, 108, 212, 6),
+            bg_top_left: rgb(238, 234, 225),
+            bg_mid: rgb(235, 231, 222),
+            bg_bot_right: rgb(229, 224, 213),
+            bg_dot: Color32::from_rgba_unmultiplied(28, 26, 23, 20),
+            sidebar_bg: rgb(226, 221, 209),
+            footer_bg: rgb(246, 243, 237),
+            card_bg: rgb(250, 248, 243),
+            card_subtle_bg: rgb(242, 239, 232),
+            card_border: rgb(214, 207, 193),
+            row_divider: rgb(229, 223, 211),
+            text_primary: ink,
+            text_subtitle: rgb(96, 90, 80),
+            text_muted: rgb(142, 135, 123),
+            accent: rgb(229, 83, 26),
+            accent_strong: rgb(178, 58, 12),
+            ink,
+            on_ink: rgb(250, 248, 243),
+            primary_bg: rgb(229, 83, 26),
+            primary_hover: rgb(204, 70, 18),
+            primary_disabled_bg: rgb(226, 220, 208),
+            primary_disabled_fg: rgb(142, 135, 123),
+            ctrl_bg: rgb(244, 241, 234),
+            ctrl_hover: rgb(234, 229, 218),
+            ctrl_border: rgb(205, 197, 182),
+            input_bg: rgb(255, 253, 249),
+            badge_icon_bg: rgb(236, 230, 219),
+            nav_active_bg: rgb(244, 241, 234),
+            nav_active_border: rgb(229, 83, 26),
+            nav_hover_bg: rgb(234, 229, 218),
+            chip_active_bg: rgb(250, 226, 214),
+            track_bg: rgb(220, 213, 200),
+            success_bg: rgb(227, 241, 230),
+            success_border: rgb(169, 211, 180),
+            success_text: rgb(30, 122, 70),
+            warn_bg: rgb(250, 238, 214),
+            warn_border: rgb(230, 198, 138),
+            warn_text: rgb(138, 88, 14),
+            danger_bg: rgb(249, 227, 220),
+            danger_border: rgb(231, 179, 165),
+            danger_text: rgb(168, 50, 31),
+            info_bg: rgb(236, 231, 221),
+            info_border: rgb(205, 197, 182),
+            info_text: ink,
+            chart_bg: rgb(252, 250, 245),
+            chart_border: rgb(214, 207, 193),
+            chart_grid: rgb(232, 226, 214),
+            chart_zero: rgb(186, 177, 160),
+            chart_fill_top: Color32::from_rgba_unmultiplied(229, 83, 26, 42),
+            chart_fill_zero: Color32::from_rgba_unmultiplied(229, 83, 26, 4),
         }
     }
 
     pub fn dark() -> Self {
+        let bone = rgb(237, 232, 223);
         Self {
             is_dark: true,
-            bg_top_left: Color32::from_rgb(16, 20, 28),
-            bg_mid: Color32::from_rgb(19, 23, 33),
-            bg_bot_right: Color32::from_rgb(22, 22, 34),
-            sidebar_bg: Color32::from_rgba_unmultiplied(26, 31, 44, 246),
-            footer_bg: Color32::from_rgba_unmultiplied(26, 31, 44, 230),
-            card_bg: Color32::from_rgb(28, 34, 48),
-            card_subtle_bg: Color32::from_rgb(23, 28, 40),
-            card_border: Color32::from_rgb(44, 53, 73),
-            row_divider: Color32::from_rgb(38, 46, 64),
-            text_primary: Color32::from_rgb(240, 244, 252),
-            text_subtitle: Color32::from_rgb(158, 169, 192),
-            text_muted: Color32::from_rgb(114, 125, 148),
-            accent: Color32::from_rgb(112, 146, 255),
-            accent_strong: Color32::from_rgb(148, 176, 255),
-            primary_bg: Color32::from_rgb(74, 108, 224),
-            primary_hover: Color32::from_rgb(90, 124, 240),
-            primary_disabled_bg: Color32::from_rgb(44, 54, 76),
-            primary_disabled_fg: Color32::from_rgb(150, 162, 188),
-            ctrl_bg: Color32::from_rgb(37, 45, 62),
-            ctrl_hover: Color32::from_rgb(46, 56, 78),
-            ctrl_border: Color32::from_rgb(56, 67, 92),
-            input_bg: Color32::from_rgb(22, 27, 39),
-            badge_icon_bg: Color32::from_rgb(36, 46, 70),
-            nav_active_bg: Color32::from_rgb(38, 50, 78),
-            nav_active_border: Color32::from_rgb(72, 96, 152),
-            nav_hover_bg: Color32::from_rgb(33, 41, 58),
-            chip_active_bg: Color32::from_rgb(40, 54, 88),
-            track_bg: Color32::from_rgb(42, 50, 68),
-            success_bg: Color32::from_rgb(22, 50, 38),
-            success_border: Color32::from_rgb(42, 96, 70),
-            success_text: Color32::from_rgb(110, 222, 164),
-            warn_bg: Color32::from_rgb(56, 42, 20),
-            warn_border: Color32::from_rgb(112, 82, 34),
-            warn_text: Color32::from_rgb(246, 192, 106),
-            danger_bg: Color32::from_rgb(58, 26, 28),
-            danger_border: Color32::from_rgb(118, 48, 52),
-            danger_text: Color32::from_rgb(248, 132, 128),
-            info_bg: Color32::from_rgb(28, 40, 68),
-            info_border: Color32::from_rgb(56, 80, 136),
-            info_text: Color32::from_rgb(154, 182, 255),
-            chart_bg: Color32::from_rgb(22, 27, 39),
-            chart_border: Color32::from_rgb(42, 52, 72),
-            chart_grid: Color32::from_rgb(33, 40, 56),
-            chart_zero: Color32::from_rgb(62, 78, 112),
-            chart_fill_top: Color32::from_rgba_unmultiplied(112, 146, 255, 48),
-            chart_fill_zero: Color32::from_rgba_unmultiplied(112, 146, 255, 8),
+            bg_top_left: rgb(22, 22, 20),
+            bg_mid: rgb(19, 19, 18),
+            bg_bot_right: rgb(16, 16, 15),
+            bg_dot: Color32::from_rgba_unmultiplied(237, 232, 223, 11),
+            sidebar_bg: rgb(13, 13, 12),
+            footer_bg: rgb(26, 25, 23),
+            card_bg: rgb(28, 27, 25),
+            card_subtle_bg: rgb(23, 23, 21),
+            card_border: rgb(48, 46, 41),
+            row_divider: rgb(40, 38, 34),
+            text_primary: bone,
+            text_subtitle: rgb(168, 161, 148),
+            text_muted: rgb(112, 106, 96),
+            accent: rgb(255, 107, 44),
+            accent_strong: rgb(255, 140, 90),
+            ink: bone,
+            on_ink: rgb(20, 20, 19),
+            primary_bg: rgb(240, 90, 30),
+            primary_hover: rgb(255, 107, 44),
+            primary_disabled_bg: rgb(42, 40, 37),
+            primary_disabled_fg: rgb(122, 116, 106),
+            ctrl_bg: rgb(36, 35, 32),
+            ctrl_hover: rgb(46, 44, 40),
+            ctrl_border: rgb(60, 57, 51),
+            input_bg: rgb(17, 17, 16),
+            badge_icon_bg: rgb(38, 36, 33),
+            nav_active_bg: rgb(28, 27, 25),
+            nav_active_border: rgb(255, 107, 44),
+            nav_hover_bg: rgb(24, 23, 21),
+            chip_active_bg: rgb(62, 36, 22),
+            track_bg: rgb(50, 48, 43),
+            success_bg: rgb(22, 41, 29),
+            success_border: rgb(44, 90, 60),
+            success_text: rgb(110, 220, 151),
+            warn_bg: rgb(46, 36, 19),
+            warn_border: rgb(107, 82, 34),
+            warn_text: rgb(242, 184, 91),
+            danger_bg: rgb(51, 26, 21),
+            danger_border: rgb(116, 54, 42),
+            danger_text: rgb(255, 141, 117),
+            info_bg: rgb(34, 33, 30),
+            info_border: rgb(60, 57, 51),
+            info_text: bone,
+            chart_bg: rgb(21, 21, 20),
+            chart_border: rgb(48, 46, 41),
+            chart_grid: rgb(35, 34, 31),
+            chart_zero: rgb(78, 74, 66),
+            chart_fill_top: Color32::from_rgba_unmultiplied(255, 107, 44, 54),
+            chart_fill_zero: Color32::from_rgba_unmultiplied(255, 107, 44, 6),
         }
     }
 }
@@ -245,37 +240,44 @@ pub fn font_bold(size: f32) -> FontId {
     FontId::new(size, FAMILY_BOLD.clone())
 }
 
-pub fn card_shadow_for(is_dark: bool) -> egui::epaint::Shadow {
-    if is_dark {
-        egui::epaint::Shadow {
-            offset: Vec2::new(0.0, 5.0),
-            blur: 18.0,
-            spread: 0.0,
-            color: Color32::from_rgba_unmultiplied(0, 0, 0, 72),
-        }
-    } else {
-        egui::epaint::Shadow {
-            offset: Vec2::new(0.0, 4.0),
-            blur: 14.0,
-            spread: 0.0,
-            color: Color32::from_rgba_unmultiplied(88, 108, 152, 16),
-        }
-    }
+/// Instrument-readout face for numbers, codes and levels (battery %, dB, firmware, MAC).
+#[inline]
+pub fn font_mono(size: f32) -> FontId {
+    FontId::monospace(size)
+}
+
+/// Panels are flat: hairline borders instead of soft drop shadows.
+pub fn card_shadow_for(_is_dark: bool) -> egui::epaint::Shadow {
+    egui::epaint::Shadow::NONE
 }
 
 pub fn card_shadow() -> egui::epaint::Shadow {
     card_shadow_for(false)
 }
 
+/// Hard, offset block shadow for dialogs and popups (no blur), like a printed label.
 pub fn modal_shadow(is_dark: bool) -> egui::epaint::Shadow {
     egui::epaint::Shadow {
-        offset: Vec2::new(0.0, 12.0),
-        blur: 32.0,
-        spread: 2.0,
+        offset: Vec2::new(6.0, 6.0),
+        blur: 0.0,
+        spread: 0.0,
         color: if is_dark {
-            Color32::from_rgba_unmultiplied(0, 0, 0, 140)
+            Color32::from_rgba_unmultiplied(0, 0, 0, 200)
         } else {
-            Color32::from_rgba_unmultiplied(28, 40, 72, 46)
+            Color32::from_rgba_unmultiplied(28, 26, 23, 230)
+        },
+    }
+}
+
+fn popup_shadow(is_dark: bool) -> egui::epaint::Shadow {
+    egui::epaint::Shadow {
+        offset: Vec2::new(3.0, 3.0),
+        blur: 0.0,
+        spread: 0.0,
+        color: if is_dark {
+            Color32::from_rgba_unmultiplied(0, 0, 0, 170)
+        } else {
+            Color32::from_rgba_unmultiplied(28, 26, 23, 60)
         },
     }
 }
@@ -323,6 +325,13 @@ pub fn configure_fonts(ctx: &egui::Context) {
             .insert(FontFamily::Name(family_name.into()), list);
     }
 
+    // Readouts use the monospace face; fall back to Be Vietnam Pro for Vietnamese text.
+    fonts
+        .families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .push("BeVietnamPro-Regular".to_owned());
+
     ctx.set_fonts(fonts);
 }
 
@@ -363,7 +372,8 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     visuals.window_stroke = Stroke::new(1.0_f32, p.card_border);
     visuals.window_rounding = Rounding::same(RADIUS_CARD);
     visuals.window_shadow = modal_shadow(is_dark);
-    visuals.popup_shadow = card_shadow_for(is_dark);
+    visuals.popup_shadow = popup_shadow(is_dark);
+    visuals.menu_rounding = Rounding::same(RADIUS_CTRL);
     visuals.override_text_color = Some(p.text_primary);
 
     visuals.widgets.noninteractive.bg_fill = p.card_subtle_bg;
@@ -380,14 +390,14 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
 
     visuals.widgets.hovered.bg_fill = p.ctrl_hover;
     visuals.widgets.hovered.weak_bg_fill = p.ctrl_hover;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.1_f32, p.accent);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.text_subtitle);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.4_f32, p.text_primary);
     visuals.widgets.hovered.rounding = Rounding::same(RADIUS_CTRL);
 
     visuals.widgets.active.bg_fill = p.chip_active_bg;
     visuals.widgets.active.weak_bg_fill = p.chip_active_bg;
     visuals.widgets.active.bg_stroke = Stroke::new(1.3_f32, p.accent);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.5_f32, p.accent_strong);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.5_f32, p.text_primary);
     visuals.widgets.active.rounding = Rounding::same(RADIUS_CTRL);
 
     visuals.widgets.open.bg_fill = p.chip_active_bg;
@@ -397,8 +407,11 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode) {
     visuals.widgets.open.rounding = Rounding::same(RADIUS_CTRL);
 
     visuals.selection.bg_fill = p.chip_active_bg;
-    visuals.selection.stroke = Stroke::new(1.2_f32, p.accent_strong);
+    visuals.selection.stroke = Stroke::new(1.2_f32, p.text_primary);
+    visuals.hyperlink_color = p.accent_strong;
     visuals.slider_trailing_fill = true;
+    // Rectangular fader caps instead of round knobs, matching the EQ/balance controls.
+    visuals.handle_shape = egui::style::HandleShape::Rect { aspect_ratio: 0.55 };
 
     ctx.set_visuals(visuals);
 
@@ -416,33 +429,47 @@ pub fn configure_style(ctx: &egui::Context) {
     apply_theme(ctx, ThemeMode::Light);
 }
 
-/// Paint the subtle diagonal ambient background gradient for the active theme.
+/// Paint the window background: a near-flat tone with a faint engineering-paper dot grid.
 pub fn paint_window_background(ctx: &egui::Context) {
     let p = palette(ctx);
     let screen = ctx.screen_rect();
     let painter = ctx.layer_painter(egui::LayerId::background());
     let mut mesh = egui::epaint::Mesh::default();
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: screen.left_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: p.bg_top_left,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: screen.right_top(),
-        uv: egui::epaint::WHITE_UV,
-        color: p.bg_mid,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: screen.right_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: p.bg_bot_right,
-    });
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos: screen.left_bottom(),
-        uv: egui::epaint::WHITE_UV,
-        color: p.bg_mid,
-    });
+    for (pos, color) in [
+        (screen.left_top(), p.bg_top_left),
+        (screen.right_top(), p.bg_mid),
+        (screen.right_bottom(), p.bg_bot_right),
+        (screen.left_bottom(), p.bg_mid),
+    ] {
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos,
+            uv: egui::epaint::WHITE_UV,
+            color,
+        });
+    }
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
+
+    // Dot grid as tiny quads in the same mesh (one draw call, no per-dot shapes).
+    const STEP: f32 = 18.0;
+    const DOT: f32 = 1.2;
+    let mut y = screen.top() + STEP * 0.5;
+    while y < screen.bottom() {
+        let mut x = screen.left() + STEP * 0.5;
+        while x < screen.right() {
+            let base = mesh.vertices.len() as u32;
+            for (dx, dy) in [(0.0, 0.0), (DOT, 0.0), (DOT, DOT), (0.0, DOT)] {
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: egui::pos2(x + dx, y + dy),
+                    uv: egui::epaint::WHITE_UV,
+                    color: p.bg_dot,
+                });
+            }
+            mesh.add_triangle(base, base + 1, base + 2);
+            mesh.add_triangle(base, base + 2, base + 3);
+            x += STEP;
+        }
+        y += STEP;
+    }
     painter.add(egui::Shape::mesh(mesh));
 }

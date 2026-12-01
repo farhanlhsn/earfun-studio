@@ -68,7 +68,7 @@ impl StudioApp {
                     egui::Frame::none()
                         .fill(pal.warn_bg)
                         .stroke(Stroke::new(1.0_f32, pal.warn_border))
-                        .rounding(Rounding::same(10.0))
+                        .rounding(Rounding::same(RADIUS_CTRL))
                         .inner_margin(egui::Margin::symmetric(12.0, 8.0))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
@@ -147,7 +147,7 @@ impl StudioApp {
                 egui::Frame::none()
                     .fill(pal.card_subtle_bg)
                     .stroke(Stroke::new(1.0_f32, pal.card_border))
-                    .rounding(Rounding::same(12.0))
+                    .rounding(Rounding::same(RADIUS_CARD))
                     .inner_margin(egui::Margin::symmetric(16.0, 18.0))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());

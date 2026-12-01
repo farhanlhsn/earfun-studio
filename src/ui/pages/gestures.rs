@@ -64,17 +64,17 @@ impl StudioApp {
                                 } else {
                                     IconKind::Earbud
                                 },
-                                if locked { pal.warn_text } else { pal.accent },
+                                if locked {
+                                    pal.warn_text
+                                } else {
+                                    pal.text_primary
+                                },
                             );
                             let rem = ui.available_width().max(60.0);
                             ui.vertical(|ui| {
                                 ui.set_max_width(rem);
                                 ui.spacing_mut().item_spacing.y = 1.5;
-                                ui.label(
-                                    RichText::new(title)
-                                        .font(font_semibold(15.2))
-                                        .color(pal.text_primary),
-                                );
+                                section_title(ui, title);
                                 ui.label(
                                     RichText::new(sub_hint).size(11.4).color(pal.text_subtitle),
                                 );
@@ -167,7 +167,7 @@ impl StudioApp {
                                     .allocate_exact_size(Vec2::new(badge_w, 22.0), Sense::hover());
                                 ui.painter().rect(
                                     badge_rect,
-                                    Rounding::same(7.0),
+                                    Rounding::same(RADIUS_PILL),
                                     pal.badge_icon_bg,
                                     Stroke::new(1.0_f32, pal.ctrl_border),
                                 );

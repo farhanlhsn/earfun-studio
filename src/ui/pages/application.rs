@@ -243,12 +243,12 @@ impl StudioApp {
                     "Kept locally for this session • MAC addresses hidden when copying or exporting."
                 )),
                 |ui| {
-                    let pill = status_pill(
+                    let pill = readout_tag(
                         ui,
                         &format!("{} · {}", fw_badge, codec),
-                        pal.info_bg,
-                        pal.info_border,
-                        pal.info_text,
+                        pal.card_bg,
+                        pal.card_border,
+                        pal.text_subtitle,
                     );
                     if let Some(full_fw) = fw_raw {
                         pill.on_hover_text(format!("Firmware: {} · Codec: {}", full_fw, codec));
@@ -315,7 +315,7 @@ impl StudioApp {
             egui::Frame::none()
                 .fill(pal.input_bg)
                 .stroke(Stroke::new(1.0_f32, pal.ctrl_border))
-                .rounding(Rounding::same(10.0))
+                .rounding(Rounding::same(RADIUS_CTRL))
                 .inner_margin(egui::Margin::same(10.0))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());

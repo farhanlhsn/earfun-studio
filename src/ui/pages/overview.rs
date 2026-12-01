@@ -40,7 +40,7 @@ impl StudioApp {
             egui::Frame::none()
                 .fill(p.info_bg)
                 .stroke(Stroke::new(1.0_f32, p.info_border))
-                .rounding(Rounding::same(14.0))
+                .rounding(Rounding::same(RADIUS_CARD))
                 .inner_margin(egui::Margin::symmetric(14.0, 10.0))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -130,7 +130,7 @@ impl StudioApp {
                         Stroke::new(1.0_f32, p.ctrl_border)
                     };
                     let painter = cols[i].painter_at(rect);
-                    painter.rect(rect, Rounding::same(13.0), fill, stroke);
+                    painter.rect(rect, Rounding::same(RADIUS_CARD), fill, stroke);
 
                     let icon_bg = if is_active {
                         p.card_bg
@@ -141,12 +141,16 @@ impl StudioApp {
                         Pos2::new(rect.left() + 10.0, rect.center().y - 16.0),
                         Vec2::new(32.0, 32.0),
                     );
-                    painter.rect_filled(badge_rect, Rounding::same(9.5), icon_bg);
+                    painter.rect_filled(badge_rect, Rounding::same(RADIUS_CTRL), icon_bg);
                     draw_vector_icon(
                         &painter,
                         badge_rect.shrink(6.0),
                         icon_kind,
-                        if is_active { p.primary_bg } else { p.accent },
+                        if is_active {
+                            p.primary_bg
+                        } else {
+                            p.text_subtitle
+                        },
                     );
 
                     let title_color = if is_active {

@@ -502,7 +502,7 @@ impl StudioApp {
 
         painter.rect(
             rect,
-            Rounding::same(13.0),
+            Rounding::same(RADIUS_CTRL),
             pal.chart_bg,
             Stroke::new(1.0_f32, pal.chart_border),
         );

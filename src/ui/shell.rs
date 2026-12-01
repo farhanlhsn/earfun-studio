@@ -85,7 +85,7 @@ impl StudioApp {
                 ui.painter().rect_filled(
                     rect,
                     Rounding::ZERO,
-                    Color32::from_rgba_unmultiplied(12, 16, 26, if p.is_dark { 135 } else { 76 }),
+                    Color32::from_rgba_unmultiplied(18, 17, 15, if p.is_dark { 150 } else { 96 }),
                 );
                 if allow_keys && resp.clicked() {
                     choice = Some(false);
@@ -149,13 +149,27 @@ impl StudioApp {
         egui::SidePanel::left("sidebar_panel")
             .resizable(false)
             .exact_width(214.0)
-            .frame(egui::Frame::none().inner_margin(egui::Margin {
-                left: 16.0,
-                right: 8.0,
-                top: 16.0,
-                bottom: 16.0,
-            }))
+            .frame(
+                egui::Frame::none()
+                    .fill(p.sidebar_bg)
+                    .inner_margin(egui::Margin {
+                        left: 14.0,
+                        right: 14.0,
+                        top: 18.0,
+                        bottom: 16.0,
+                    }),
+            )
             .show(ctx, |ui| {
+                // Hairline seam between the side panel and the work area.
+                let edge_x = ui.max_rect().right() + 14.0 - 0.5;
+                let screen = ui.ctx().screen_rect();
+                ui.ctx().layer_painter(ui.layer_id()).line_segment(
+                    [
+                        egui::pos2(edge_x, screen.top()),
+                        egui::pos2(edge_x, screen.bottom()),
+                    ],
+                    Stroke::new(1.0_f32, p.card_border),
+                );
                 ui.add_enabled_ui(bg_interactive, |ui| {
                     self.render_sidebar(ui);
                 });
@@ -164,7 +178,7 @@ impl StudioApp {
         egui::TopBottomPanel::bottom("footer_panel")
             .resizable(false)
             .frame(egui::Frame::none().inner_margin(egui::Margin {
-                left: 10.0,
+                left: 18.0,
                 right: 18.0,
                 top: 4.0,
                 bottom: 12.0,
@@ -200,11 +214,22 @@ impl StudioApp {
                         p.accent,
                     ),
                 };
-                egui::Frame::none()
+                let tone_bar = match self.notice_tone {
+                    NoticeTone::Error => p.danger_text,
+                    NoticeTone::Warning => p.warn_text,
+                    NoticeTone::Success => p.success_text,
+                    NoticeTone::Info => p.accent,
+                };
+                let footer = egui::Frame::none()
                     .fill(bg)
                     .stroke(Stroke::new(1.0_f32, border))
-                    .rounding(Rounding::same(11.0))
-                    .inner_margin(egui::Margin::symmetric(12.0, 6.0))
+                    .rounding(Rounding::same(RADIUS_CTRL))
+                    .inner_margin(egui::Margin {
+                        left: 14.0,
+                        right: 12.0,
+                        top: 6.0,
+                        bottom: 6.0,
+                    })
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal_wrapped(|ui| {
@@ -222,11 +247,23 @@ impl StudioApp {
                             );
                         });
                     });
+                // Tone strip on the left edge, like a channel status light.
+                let r = footer.response.rect;
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_size(r.left_top(), Vec2::new(3.0, r.height())),
+                    Rounding {
+                        nw: RADIUS_CTRL,
+                        sw: RADIUS_CTRL,
+                        ne: 0.0,
+                        se: 0.0,
+                    },
+                    tone_bar,
+                );
             });
 
         egui::CentralPanel::default()
             .frame(egui::Frame::none().inner_margin(egui::Margin {
-                left: 10.0,
+                left: 18.0,
                 right: 18.0,
                 top: 16.0,
                 bottom: 4.0,
