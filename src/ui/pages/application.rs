@@ -227,6 +227,7 @@ impl StudioApp {
         let mut clear_logs = false;
         let mut export_logs = false;
         let mut refresh_state = false;
+        let mut probe_eq = false;
 
         draw_card(ui, None, None, |ui| {
             let is_compact = ui.available_width() < 660.0;
@@ -369,7 +370,70 @@ impl StudioApp {
                             });
                     }
                 });
+
+            // Experimental, opt-in EQ readback probe (results land in the log above).
+            ui.add_space(10.0);
+            setting_row(
+                ui,
+                36.0,
+                |ui| {
+                    if action_button(ui, tr!("Thử đọc EQ", "Probe EQ"), enabled).clicked() {
+                        probe_eq = true;
+                    }
+                },
+                |ui| {
+                    let rem = ui.available_width().max(80.0);
+                    ui.vertical(|ui| {
+                        ui.set_max_width(rem);
+                        ui.spacing_mut().item_spacing.y = 1.5;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            ui.label(
+                                RichText::new(tr!(
+                                    "Đọc EQ từ tai nghe",
+                                    "Read EQ from earbuds"
+                                ))
+                                .font(font_semibold(13.0))
+                                .color(pal.text_primary),
+                            );
+                            status_pill(
+                                ui,
+                                tr!("Thử nghiệm", "Experimental"),
+                                pal.warn_bg,
+                                pal.warn_border,
+                                pal.warn_text,
+                            );
+                        });
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(tr!(
+                                    "Gửi các lệnh đọc GAIA v3 Music Processing của Qualcomm; kết quả hex ghi vào nhật ký, EQ trong ứng dụng không đổi.",
+                                    "Sends Qualcomm GAIA v3 Music Processing read commands; raw hex results go to the log, the app EQ is unchanged."
+                                ))
+                                .size(11.2)
+                                .color(pal.text_subtitle),
+                            )
+                            .wrap(),
+                        );
+                    });
+                },
+            );
         });
+
+        if probe_eq {
+            self.ask_confirm(
+                tr!(
+                    "Thử đọc EQ (thử nghiệm): gửi tối đa 5 lệnh đọc GAIA v3 Music Processing (vendor 001D, feature 5) tới tai nghe. Ứng dụng EarFun không dùng các lệnh này cho TW600 nên firmware có thể không trả lời; mỗi lệnh chờ tối đa 2 giây, dừng ở lệnh đầu tiên không trả lời và không ngắt kết nối. Không ghi thiết lập nào. Tiếp tục?",
+                    "Probe EQ (experimental): sends up to 5 Qualcomm GAIA v3 Music Processing read commands (vendor 001D, feature 5) to the earbuds. The EarFun app does not use these for TW600, so the firmware may not answer; each waits up to 2 seconds, the probe stops at the first unanswered one and does not disconnect. No settings are written. Continue?"
+                ),
+                |app| {
+                    let core = app.backend.core.clone();
+                    app.backend.spawn_task(async move {
+                        core.probe_eq_readback().await.map(|_| ())
+                    });
+                },
+            );
+        }
 
         if copy_logs {
             let redacted = self

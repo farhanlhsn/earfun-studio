@@ -61,7 +61,69 @@ Nhóm adaptive dùng dữ liệu kết quả được truyền vào `getEquailer
 thính lực hoàn chỉnh cho Ubuntu. Không được thay bằng một preset tùy ý rồi gọi
 đó là adaptive EQ. Bản chỉnh riêng cần lưu/nạp, đổi tên/xóa và nhận diện bản nháp
 đã sửa; tên preset đang chọn không phải bằng chứng EQ đã được gửi hay đọc lại.
-Giao thức hiện có vẫn chưa xác nhận đọc lại đường cong EQ từ tai nghe.
+Giao thức hiện có vẫn chưa xác nhận đọc lại đường cong EQ từ tai nghe; bản APK
+20.1.63 cũng không có lệnh đọc EQ cho TW600 (xem mục ngay dưới).
+
+### Đọc lại EQ từ tai nghe: APK không có lệnh cho TW600 (bản 20.1.63)
+
+Ngày kiểm tra: 01/12/2026. Nguồn: XAPK `EarFun Audio 20.1.63` do chủ máy cung cấp
+(package `com.corelink.earfun`, versionCode `211`). SHA-256 tệp XAPK:
+`25887f55dda769f55627084c1828e8aa4e972434d21eeb827076918687368913`; APK gốc
+bên trong: `36cc8c11e287adafb0d80171d4b5e5041eeb48dbd31b6c36a486a4d72893219b`.
+Phân tích tĩnh bằng `dexdump -d` (Android SDK build-tools 36.0.0) trên
+`classes*.dex`; không chạy APK, không gửi lệnh nào tới tai nghe. APK không được
+đưa vào kho mã.
+
+Quan sát:
+
+- `TW600ProtocolParser` kế thừa `QualcommProtocolParser`. Lớp cha khai báo hằng
+  getter cho âm lượng, đeo tai, firmware, cân bằng, giọng nói…, nhưng **không có
+  getter EQ**. Phương thức EQ duy nhất là `buildEqCommond`, dựng gói ghi
+  `00 1D 0E 01 + payload` (vendor Qualcomm `0x001D`), trùng định dạng
+  `protocol::equalizer` đang dùng.
+- `BaseProtocolParser.getCmdEq()` trả `null`, `buildCmdEqCommond(int)` trả `null`;
+  `QualcommProtocolParser` và `TW600ProtocolParser` không ghi đè hai phương thức này.
+  `BaseDevice.sendEq` vì vậy chỉ gửi các gói đường cong, không có bước đọc.
+- Ứng dụng chính thức lưu EQ hiện tại trên điện thoại: `BaseDeviceViewModel.init`
+  mở SharedPreferences `"current_eq"` (cùng `custom_eq_list`, `adapter_eq_list`,
+  `found_eq_list`). Tức là EQ hiển thị trong app là EQ đã lưu cục bộ, giống
+  `settings.json` của EarFun Studio.
+- Đối chứng: `TW800ProtocolParser.getCmdEq()` (chip Airoha) có đọc EQ thật qua
+  `AirohaSDK.getAirohaEQControl().getAllEQSettings(...)`. Nếu APK có đường đọc EQ
+  cho TW600 thì sẽ nằm ở cùng chỗ; không tìm thấy.
+
+Chưa xác minh (không được dùng làm cơ sở để thêm lệnh):
+
+- APK có kèm thư viện `com.qualcomm.qti.gaiaclient` với plugin GAIA v3 Music
+  Processing (`QTILFeature.MUSIC_PROCESSING` = 5; lệnh `V1_GET_EQ_SET` = 2,
+  `V1_GET_USER_SET_CONFIGURATION` = 5). Không có mã `com.corelink` nào gọi plugin
+  này, và gói ghi EQ của TW600 dùng feature `7` (`0x0E01`), không phải feature `5`.
+  Không có bằng chứng firmware TW600 hỗ trợ các getter này; thử gửi là suy đoán
+  mã GAIA và có thể gây timeout như getter `113`.
+
+Kết luận cho EarFun Studio: hành vi hiện tại (đường cong lấy từ `settings.json`,
+chỉ ghi khi người dùng bấm **Gửi tới tai nghe**) tương đương ứng dụng chính thức.
+Không đưa lệnh đọc EQ vào `protocol::QUERIES`.
+
+#### Công cụ thử nghiệm "Thử đọc EQ" (chủ máy yêu cầu)
+
+Để chủ máy tự kiểm tra trên phần cứng, trang **Ứng dụng › Nhật ký chẩn đoán
+Bluetooth LE** có nút **Thử đọc EQ** (`src/backend/probe.rs`), đánh dấu *Thử
+nghiệm* và đi qua `ask_confirm`. Nút này:
+
+- chỉ gửi getter GAIA v3 Music Processing theo đúng định nghĩa trong
+  `gaiaclient` của APK: mã lệnh `feature << 9 | type << 7 | command`
+  (`V3Command.buildCommandValue`), vendor `0x001D`, feature `5`; lần lượt
+  `0A00` (EQ state), `0A01` (preset có sẵn), `0A02` (EQ set đang chọn),
+  `0A04` (số dải user set), rồi `0A05 [0, n−1]` nếu `0A04` trả về `n`;
+- nhận phản hồi `0B0x` hoặc lỗi `0B8x` (kiểu gói nằm trong mã lệnh, không có bit
+  `0x80`), chờ tối đa 2 giây mỗi lệnh, dừng ở lệnh đầu tiên không trả lời và
+  **không** ngắt phiên BLE;
+- chỉ ghi kết quả hex thô vào nhật ký (dòng `EQ probe …`), không đổi EQ trong
+  ứng dụng, không ghi thiết lập, không bao giờ tự chạy.
+
+Kết quả trên phần cứng: **chưa có**. Khi có log (đã ẩn MAC qua **Sao chép**), cập
+nhật mục này với firmware đã thử và từng phản hồi trước khi dùng dữ liệu để hiển thị.
 
 ## Các mục trong cấu hình TW600
 

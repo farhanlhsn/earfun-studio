@@ -1394,4 +1394,142 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn test_gaia_v3_command_layout_and_probe_packets() {
+        // Matches gaiaclient V3Command: feature<<9 | type<<7 | command.
+        assert_eq!(p::gaia_v3_command(5, p::GAIA_V3_COMMAND, 2), 0x0A02);
+        assert_eq!(p::gaia_v3_command(5, p::GAIA_V3_RESPONSE, 2), 0x0B02);
+        assert_eq!(p::gaia_v3_command(5, p::GAIA_V3_ERROR, 2), 0x0B82);
+        // The existing TW600 EQ write (0x0E01) decodes as feature 7, command 1.
+        assert_eq!(p::gaia_v3_command(7, p::GAIA_V3_COMMAND, 1), 0x0E01);
+        assert_eq!(
+            p::hex_encode(&p::eq_probe_packet(5, &[0, 9]).unwrap()),
+            "001d0a050009"
+        );
+        assert_eq!(
+            p::match_gaia_v3_reply(&p::hex_decode("001d0b0201").unwrap(), 5, 2),
+            Some(p::GaiaV3Reply::Response(vec![1]))
+        );
+        assert_eq!(
+            p::match_gaia_v3_reply(&p::hex_decode("001d0b8205").unwrap(), 5, 2),
+            Some(p::GaiaV3Reply::Error(vec![5]))
+        );
+        assert_eq!(
+            p::match_gaia_v3_reply(&p::hex_decode("001d0b0101").unwrap(), 5, 2),
+            None
+        );
+        assert_eq!(
+            p::match_gaia_v3_reply(&p::hex_decode("000a0b0201").unwrap(), 5, 2),
+            None
+        );
+        // Probe getters are never part of the automatic read sequence.
+        assert!(!p::QUERIES.contains(&113));
+    }
+
+    struct ProbeClient {
+        core: Weak<BackendCore>,
+        connected: AtomicBool,
+        answer: AtomicBool,
+        writes: Mutex<Vec<Vec<u8>>>,
+    }
+
+    impl GattClient for ProbeClient {
+        fn is_connected(&self) -> bool {
+            self.connected.load(Ordering::SeqCst)
+        }
+
+        fn write_tx(&self, packet: Vec<u8>) -> BoxFuture<'_, Result<(), String>> {
+            Box::pin(async move {
+                self.writes.lock().unwrap().push(packet.clone());
+                if !self.answer.load(Ordering::SeqCst) {
+                    return Ok(());
+                }
+                let id = u16::from_be_bytes([packet[2], packet[3]]);
+                let command = (id & 0x7f) as u8;
+                let resp_id = id | (u16::from(p::GAIA_V3_RESPONSE) << 7);
+                let mut raw = vec![0x00, 0x1d];
+                raw.extend_from_slice(&resp_id.to_be_bytes());
+                match command {
+                    4 => raw.push(10),
+                    5 => raw.extend_from_slice(&[0, 9, 0xaa]),
+                    _ => raw.push(1),
+                }
+                if let Some(core) = self.core.upgrade() {
+                    core.notify(&raw);
+                }
+                Ok(())
+            })
+        }
+
+        fn close_session(&self) -> BoxFuture<'_, ()> {
+            Box::pin(async move {
+                self.connected.store(false, Ordering::SeqCst);
+            })
+        }
+    }
+
+    fn setup_probe_core(answer: bool) -> (Arc<BackendCore>, Arc<ProbeClient>) {
+        let core = BackendCore::new(Arc::new(|_| {}));
+        *core.step_sleep.lock().unwrap() = Duration::from_millis(1);
+        *core.request_timeout.lock().unwrap() = Duration::from_millis(30);
+        core.state.lock().unwrap().version = Some("TW600-test".to_string());
+        let client = Arc::new(ProbeClient {
+            core: Arc::downgrade(&core),
+            connected: AtomicBool::new(true),
+            answer: AtomicBool::new(answer),
+            writes: Mutex::new(Vec::new()),
+        });
+        *core.client.lock().unwrap() = Some(client.clone());
+        (core, client)
+    }
+
+    #[tokio::test]
+    async fn test_eq_probe_reads_all_getters_and_user_set_bands() {
+        let (core, client) = setup_probe_core(true);
+        let results = core.probe_eq_readback().await.unwrap();
+        let writes: Vec<String> = client
+            .writes
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|w| p::hex_encode(w))
+            .collect();
+        assert_eq!(
+            writes,
+            vec![
+                "001d0a00",
+                "001d0a01",
+                "001d0a02",
+                "001d0a04",
+                "001d0a050009"
+            ]
+        );
+        assert_eq!(results.len(), 5);
+        assert_eq!(
+            results[4].1,
+            backend::ProbeOutcome::Response(vec![0, 9, 0xaa])
+        );
+        assert!(core.probe.lock().unwrap().is_none());
+        assert!(core
+            .log
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|l| l.contains("EQ probe GET_EQ_SET (0A02): response [01]")));
+    }
+
+    #[tokio::test]
+    async fn test_eq_probe_stops_on_silence_without_disconnecting() {
+        let (core, client) = setup_probe_core(false);
+        let results = core.probe_eq_readback().await.unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].1, backend::ProbeOutcome::NoReply);
+        assert_eq!(client.writes.lock().unwrap().len(), 1);
+        assert!(
+            client.connected.load(Ordering::SeqCst),
+            "probe must not close the session"
+        );
+        assert!(core.probe.lock().unwrap().is_none());
+    }
 }

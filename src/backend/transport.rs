@@ -73,6 +73,24 @@ impl GattClient for BtleplugClient {
 impl BackendCore {
     pub fn notify(&self, data: &[u8]) {
         self.record("<<", &p::hex_encode_spaced(data));
+
+        // Route a GAIA v3 reply to an in-flight experimental probe (these replies carry the
+        // packet type inside the command ID, so `decode` would not recognise them).
+        let probe_hit = {
+            let mut probe = lock(&self.probe);
+            match probe
+                .as_ref()
+                .and_then(|w| p::match_gaia_v3_reply(data, w.feature, w.command))
+            {
+                Some(found) => probe.take().map(|w| (w, found)),
+                None => None,
+            }
+        };
+        if let Some((waiter, found)) = probe_hit {
+            let _ = waiter.tx.send(found);
+            return;
+        }
+
         let Some(reply) = p::decode(data) else {
             return;
         };

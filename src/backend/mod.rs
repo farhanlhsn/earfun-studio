@@ -4,11 +4,14 @@
 //! - `transport`: `GattClient` trait, `BtleplugClient`, framed GATT I/O, and streamed packet collection.
 //! - `commands`: Verified TW600 setters, multi-field readback loops, EQ/gesture writes, and restart plans.
 //! - `lifecycle`: Adapter validation, BLE discovery, connection state machine, polling, and cleanup.
+//! - `probe`: Experimental, user-triggered, read-only GAIA v3 EQ readback probe.
 
 mod commands;
 mod lifecycle;
+mod probe;
 mod transport;
 
+pub use probe::ProbeOutcome;
 pub use transport::{BoxFuture, BtleplugClient, GattClient};
 
 use crate::protocol::{DeviceState, PhoneEntry, Reply};
@@ -123,6 +126,13 @@ pub(crate) struct PendingRequest {
     pub(crate) tx: oneshot::Sender<Reply>,
 }
 
+/// Waiter for one experimental GAIA v3 probe reply (see `BackendCore::probe_eq_readback`).
+pub(crate) struct ProbeWaiter {
+    pub(crate) feature: u8,
+    pub(crate) command: u8,
+    pub(crate) tx: oneshot::Sender<crate::protocol::GaiaV3Reply>,
+}
+
 pub type ReconnectHook =
     Arc<dyn Fn(String, bool) -> BoxFuture<'static, Result<(), BackendError>> + Send + Sync>;
 pub type QueryHook =
@@ -135,6 +145,7 @@ pub struct BackendCore {
     pub phones: Mutex<BTreeMap<u8, PhoneEntry>>,
     pub(crate) pending: Mutex<Option<PendingRequest>>,
     pub(crate) phone_stream: Mutex<Option<mpsc::UnboundedSender<Reply>>>,
+    pub(crate) probe: Mutex<Option<ProbeWaiter>>,
     pub client: Mutex<Option<Arc<dyn GattClient>>>,
     pub devices: Mutex<BTreeMap<String, String>>,
     pub(crate) peripherals: Mutex<BTreeMap<String, Peripheral>>,
@@ -168,6 +179,7 @@ impl BackendCore {
             phones: Mutex::new(BTreeMap::new()),
             pending: Mutex::new(None),
             phone_stream: Mutex::new(None),
+            probe: Mutex::new(None),
             client: Mutex::new(None),
             devices: Mutex::new(BTreeMap::new()),
             peripherals: Mutex::new(BTreeMap::new()),

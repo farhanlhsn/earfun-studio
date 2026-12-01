@@ -171,6 +171,74 @@ pub fn decode(raw: &[u8]) -> Option<Reply> {
     })
 }
 
+/// Qualcomm GAIA vendor ID (`00 1D …`); EarFun's own commands use vendor `0x000A`.
+pub const QUALCOMM_VENDOR: u16 = 0x001D;
+
+/// GAIA v3 packet types (bits 7–8 of the command ID).
+pub const GAIA_V3_COMMAND: u8 = 0;
+pub const GAIA_V3_RESPONSE: u8 = 2;
+pub const GAIA_V3_ERROR: u8 = 3;
+
+/// Qualcomm GAIA v3 "Music Processing" feature ID (`QTILFeature.MUSIC_PROCESSING`).
+pub const GAIA_V3_MUSIC_PROCESSING: u8 = 5;
+
+/// GAIA v3 command ID: `feature (7 bits) << 9 | packet type (2 bits) << 7 | command (7 bits)`,
+/// as built by `gaiaclient` `V3Command.buildCommandValue` in EarFun Audio 20.1.63.
+pub fn gaia_v3_command(feature: u8, packet_type: u8, command: u8) -> u16 {
+    (u16::from(feature & 0x7f) << 9)
+        | (u16::from(packet_type & 0x03) << 7)
+        | u16::from(command & 0x7f)
+}
+
+/// EXPERIMENTAL, read-only EQ probe steps: the getters of Qualcomm's GAIA v3 Music
+/// Processing plugin (`V3MusicProcessingPlugin$COMMANDS` in EarFun Audio 20.1.63).
+///
+/// The EarFun app never sends these to TW600 and TW600 EQ writes use feature 7 (`0x0E01`),
+/// so firmware support is unverified (`docs/apk-feature-audit.md`). They are only sent when
+/// the user explicitly runs the probe, never from `QUERIES`.
+pub const EQ_PROBE_STEPS: &[(&str, u8)] = &[
+    ("GET_EQ_STATE", 0),
+    ("GET_AVAILABLE_EQ_PRE_SETS", 1),
+    ("GET_EQ_SET", 2),
+    ("GET_USER_SET_NUMBER_OF_BANDS", 4),
+];
+
+/// `V1_GET_USER_SET_CONFIGURATION`; payload `[start_band, end_band]` (uint8 each).
+pub const EQ_PROBE_USER_SET_CONFIGURATION: u8 = 5;
+
+/// Build a Music Processing GAIA v3 command packet (`00 1D` + command ID + payload).
+pub fn eq_probe_packet(command: u8, payload: &[u8]) -> Result<Vec<u8>, String> {
+    packet(
+        QUALCOMM_VENDOR,
+        gaia_v3_command(GAIA_V3_MUSIC_PROCESSING, GAIA_V3_COMMAND, command),
+        payload,
+    )
+}
+
+/// Outcome of a GAIA v3 reply to a probe command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GaiaV3Reply {
+    Response(Vec<u8>),
+    Error(Vec<u8>),
+}
+
+/// Match a raw notification against the GAIA v3 response/error for `feature`/`command`.
+/// GAIA v3 carries the packet type inside the command ID (no `0x80` ack bit, no status byte).
+pub fn match_gaia_v3_reply(raw: &[u8], feature: u8, command: u8) -> Option<GaiaV3Reply> {
+    if raw.len() < 4 || u16::from_be_bytes([raw[0], raw[1]]) != QUALCOMM_VENDOR {
+        return None;
+    }
+    let id = u16::from_be_bytes([raw[2], raw[3]]);
+    let payload = raw[4..].to_vec();
+    if id == gaia_v3_command(feature, GAIA_V3_RESPONSE, command) {
+        Some(GaiaV3Reply::Response(payload))
+    } else if id == gaia_v3_command(feature, GAIA_V3_ERROR, command) {
+        Some(GaiaV3Reply::Error(payload))
+    } else {
+        None
+    }
+}
+
 pub fn gesture_packet(side: &str, gesture: &str, action: &str) -> Result<Vec<u8>, String> {
     if side != "L" && side != "R" {
         return Err(tr!("Tai nghe không hợp lệ", "Invalid earbud side").to_string());

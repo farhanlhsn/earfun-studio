@@ -7,6 +7,7 @@ Tệp này ghi lại các bất biến kiến trúc và an toàn phần cứng b
 - Đọc kỹ `docs/apk-feature-audit.md` và `docs/bluetooth-troubleshooting.md` trước khi chạm vào `src/protocol.rs`, `src/workflows.rs` hoặc `src/backend/`.
 - Không bao giờ đoán mã lệnh GAIA, định dạng payload hoặc giả lập các tính năng phụ thuộc OTA/phần cứng chưa kiểm chứng (*Firmware OTA*, *Gói giọng OTA*, *Adaptive EQ*, *Auracast GBSS*).
 - Không đưa `getter 113` quay lại `protocol::QUERIES` (gây timeout trên firmware thực tế `v0.4.1`).
+- Ngoại lệ duy nhất cho lệnh chưa kiểm chứng: nút **Thử đọc EQ** (`src/backend/probe.rs`) do chủ máy yêu cầu, chỉ gửi getter GAIA v3 Music Processing lấy từ `gaiaclient` trong APK, chỉ khi người dùng bấm và xác nhận, không ngắt phiên khi không có phản hồi và chỉ ghi hex vào nhật ký. Không đưa các getter này vào `QUERIES`, không dùng kết quả để hiển thị EQ cho tới khi được xác nhận trên phần cứng và ghi vào `docs/apk-feature-audit.md`.
 - Không tự động gửi lệnh ghi EQ khi khởi động ứng dụng, nạp preset, đặt lại `0 dB` hoặc lưu mẫu cá nhân; chỉ gửi 10 gói EQ khi người dùng chủ động bấm **Gửi tới tai nghe**.
 - Trên Linux/Ubuntu, `close_session()` chỉ gọi `unsubscribe(&rx_char)`, không gọi `peripheral.disconnect()` để tránh ngắt âm thanh BR/EDR A2DP của hệ thống.
 - Mọi thao tác gây ngắt âm thanh, khởi động lại tai nghe, phát âm lượng lớn (*Tìm tai nghe*) hoặc xóa dữ liệu (*Khôi phục cài đặt gốc*) đều phải đi qua hộp thoại xác nhận `ask_confirm`.
