@@ -30,7 +30,7 @@ impl BackendCore {
             self.phones_internal().await?;
         }
         self.emit_event(BackendEvent::Notice(
-            "Đã đọc trạng thái trực tiếp từ tai nghe.".to_string(),
+            crate::i18n::notice::STATE_READ.get().to_string(),
         ));
         Ok(())
     }
@@ -80,19 +80,30 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         self.send(&p::request(setter, &[value])).await?;
         self.verify_until(
             query,
             Duration::from_millis(400),
-            "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+            tr!(
+                "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+                "The earbuds did not confirm the new value. Showing the re-read status."
+            ),
             |st, _| st.get_bool(key) == Some(wanted),
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Tai nghe đã xác nhận thay đổi.".to_string(),
+            tr!(
+                "Tai nghe đã xác nhận thay đổi.",
+                "The earbuds confirmed the change."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -108,14 +119,21 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         self.send(&p::request(setter, &[value])).await?;
         self.verify_until(
             query,
             Duration::from_millis(400),
-            "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+            tr!(
+                "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+                "The earbuds did not confirm the new value. Showing the re-read status."
+            ),
             |_, upd| {
                 let actual = match key {
                     "noise" => upd.noise.as_deref(),
@@ -129,7 +147,11 @@ impl BackendCore {
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Tai nghe đã xác nhận thay đổi.".to_string(),
+            tr!(
+                "Tai nghe đã xác nhận thay đổi.",
+                "The earbuds confirmed the change."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -145,14 +167,21 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         self.send(&p::request(setter, &[value])).await?;
         self.verify_until(
             query,
             Duration::from_millis(400),
-            "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+            tr!(
+                "Tai nghe chưa xác nhận giá trị mới. Giao diện hiển thị trạng thái đọc lại.",
+                "The earbuds did not confirm the new value. Showing the re-read status."
+            ),
             |_, upd| {
                 let actual = match key {
                     "prompt" => upd.prompt,
@@ -165,7 +194,11 @@ impl BackendCore {
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Tai nghe đã xác nhận thay đổi.".to_string(),
+            tr!(
+                "Tai nghe đã xác nhận thay đổi.",
+                "The earbuds confirmed the change."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -175,12 +208,20 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         self.send(&pkt).await?;
         self.emit_event(BackendEvent::Notice(
-            "Đã gửi lệnh. Thiết bị có thể ngắt kết nối; hãy đọc lại để kiểm tra.".to_string(),
+            tr!(
+                "Đã gửi lệnh. Thiết bị có thể ngắt kết nối; hãy đọc lại để kiểm tra.",
+                "Command sent. The device may disconnect; re-read to check."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -194,7 +235,7 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Chưa kết nối tai nghe.".to_string(),
+                tr!("Chưa kết nối tai nghe.", "Earbuds not connected.").to_string(),
             ));
         }
         {
@@ -207,7 +248,7 @@ impl BackendCore {
                 let allowed = p::allowed_operations(gesture, fw.as_deref());
                 if !allowed.iter().any(|(name, _)| *name == action) {
                     return Err(BackendError::Runtime(
-                        "Chức năng cảm ứng này không được hỗ trợ cho loại chạm hoặc phiên bản firmware hiện tại."
+                        tr!("Chức năng cảm ứng này không được hỗ trợ cho loại chạm hoặc phiên bản firmware hiện tại.", "This touch action is not supported for this gesture or the current firmware.")
                             .to_string(),
                     ));
                 }
@@ -219,12 +260,15 @@ impl BackendCore {
         self.verify_until(
             11,
             Duration::from_millis(300),
-            "Tai nghe chưa xác nhận thao tác cảm ứng mới.",
+            tr!(
+                "Tai nghe chưa xác nhận thao tác cảm ứng mới.",
+                "The earbuds did not confirm the new touch action."
+            ),
             |_, upd| upd.keys.get(&field).map(|s| s.as_str()) == Some(action),
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Đã xác nhận thao tác cảm ứng.".to_string(),
+            tr!("Đã xác nhận thao tác cảm ứng.", "Touch action confirmed.").to_string(),
         ));
         Ok(())
     }
@@ -234,14 +278,18 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Chưa kết nối tai nghe.".to_string(),
+                tr!("Chưa kết nối tai nghe.", "Earbuds not connected.").to_string(),
             ));
         }
         for pkt in packets {
             self.send(&pkt).await?;
         }
         self.emit_event(BackendEvent::Notice(
-            "Đã ghi đủ 10 gói EQ. Chưa có xác nhận đọc lại đường cong EQ.".to_string(),
+            tr!(
+                "Đã ghi đủ 10 gói EQ. Chưa có xác nhận đọc lại đường cong EQ.",
+                "All 10 EQ packets written. The EQ curve is not yet confirmed by readback."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -250,7 +298,11 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         let (has_all, dual_on) = {
@@ -262,13 +314,21 @@ impl BackendCore {
         };
         if !has_all {
             return Err(BackendError::Runtime(
-                "Chưa đọc đủ trạng thái codec / đa điểm.".to_string(),
+                tr!(
+                    "Chưa đọc đủ trạng thái codec / đa điểm.",
+                    "Codec / multipoint status not fully read yet."
+                )
+                .to_string(),
             ));
         }
         let wanted_ldac = *values.get("ldac").unwrap_or(&false);
         if wanted_ldac && dual_on {
             return Err(BackendError::Runtime(
-                "Tắt đa điểm trước khi bật LDAC.".to_string(),
+                tr!(
+                    "Tắt đa điểm trước khi bật LDAC.",
+                    "Turn off multipoint before enabling LDAC."
+                )
+                .to_string(),
             ));
         }
         let mut bits: u8 = 0;
@@ -286,12 +346,19 @@ impl BackendCore {
         self.verify_until(
             47,
             Duration::from_millis(400),
-            "Tai nghe chưa xác nhận đủ các codec.",
+            tr!(
+                "Tai nghe chưa xác nhận đủ các codec.",
+                "The earbuds did not confirm all codecs."
+            ),
             |st, _| values.iter().all(|(k, &v)| st.get_bool(k) == Some(v)),
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Tai nghe đã xác nhận thay đổi.".to_string(),
+            tr!(
+                "Tai nghe đã xác nhận thay đổi.",
+                "The earbuds confirmed the change."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -300,14 +367,22 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         {
             let st = lock(&self.state);
             if st.dis_l.is_none() || st.dis_r.is_none() {
                 return Err(BackendError::Runtime(
-                    "Chưa đọc đủ trạng thái khóa cảm ứng hai tai.".to_string(),
+                    tr!(
+                        "Chưa đọc đủ trạng thái khóa cảm ứng hai tai.",
+                        "Touch lock status for both earbuds not fully read yet."
+                    )
+                    .to_string(),
                 ));
             }
         }
@@ -324,12 +399,19 @@ impl BackendCore {
         self.verify_until(
             53,
             Duration::from_millis(400),
-            "Chưa xác nhận khóa cảm ứng hai tai.",
+            tr!(
+                "Chưa xác nhận khóa cảm ứng hai tai.",
+                "Touch lock for both earbuds not confirmed."
+            ),
             |st, _| st.dis_l == Some(left) && st.dis_r == Some(right),
         )
         .await?;
         self.emit_event(BackendEvent::Notice(
-            "Tai nghe đã xác nhận thay đổi.".to_string(),
+            tr!(
+                "Tai nghe đã xác nhận thay đổi.",
+                "The earbuds confirmed the change."
+            )
+            .to_string(),
         ));
         Ok(())
     }
@@ -338,14 +420,18 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Chưa kết nối tai nghe.".to_string(),
+                tr!("Chưa kết nối tai nghe.", "Earbuds not connected.").to_string(),
             ));
         }
         if command == 41 || command == 43 {
             let connected_count = lock(&self.phones).values().filter(|p| p.connected).count();
             if connected_count >= 2 {
                 return Err(BackendError::Runtime(
-                    "Đã kết nối hai thiết bị. Ngắt một thiết bị trước.".to_string(),
+                    tr!(
+                        "Đã kết nối hai thiết bị. Ngắt một thiết bị trước.",
+                        "Two devices already connected. Disconnect one first."
+                    )
+                    .to_string(),
                 ));
             }
         }
@@ -357,9 +443,13 @@ impl BackendCore {
         }
         self.phones_internal().await?;
         self.emit_event(BackendEvent::Notice(if command != 43 {
-            "Đã đọc danh sách thiết bị.".to_string()
+            tr!("Đã đọc danh sách thiết bị.", "Device list read.").to_string()
         } else {
-            "Đã mở ghép nối. Dùng Cài đặt Bluetooth trên thiết bị mới, rồi bấm Làm mới.".to_string()
+            tr!(
+                "Đã mở ghép nối. Dùng Cài đặt Bluetooth trên thiết bị mới, rồi bấm Làm mới.",
+                "Pairing opened. Use Bluetooth settings on the new device, then press Refresh."
+            )
+            .to_string()
         }));
         Ok(())
     }
@@ -379,7 +469,9 @@ impl BackendCore {
         }
         self.send(&p::request(50, &[0])).await?;
         self.finding.store(false, Ordering::SeqCst);
-        self.emit_event(BackendEvent::Notice("Đã gửi dừng tiếng tìm.".to_string()));
+        self.emit_event(BackendEvent::Notice(
+            crate::i18n::notice::FIND_STOPPED.get().to_string(),
+        ));
         Ok(())
     }
 
@@ -390,7 +482,7 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Chưa kết nối tai nghe.".to_string(),
+                tr!("Chưa kết nối tai nghe.", "Earbuds not connected.").to_string(),
             ));
         }
         let my_seq = self.find_seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -422,8 +514,9 @@ impl BackendCore {
                     return;
                 }
                 if let Err(e) = strong.stop_find().await {
-                    strong.emit_event(BackendEvent::Error(format!(
+                    strong.emit_event(BackendEvent::Error(tr!(
                         "Không gửi được dừng tiếng tìm: {}",
+                        "Could not send stop find tone: {}",
                         e
                     )));
                 }
@@ -431,7 +524,7 @@ impl BackendCore {
         });
         *lock(&self.finder_abort) = Some(join.abort_handle());
         self.emit_event(BackendEvent::Notice(
-            "Đang phát tiếng tìm; tự dừng sau 10 giây.".to_string(),
+            crate::i18n::notice::FIND_STARTED.get().to_string(),
         ));
         Ok(())
     }
@@ -440,17 +533,29 @@ impl BackendCore {
         let _guard = self.op_lock.lock().await;
         if self.closing.load(Ordering::SeqCst) {
             return Err(BackendError::Runtime(
-                "Ứng dụng đang đóng; chưa gửi thay đổi.".to_string(),
+                tr!(
+                    "Ứng dụng đang đóng; chưa gửi thay đổi.",
+                    "The app is closing; changes not sent."
+                )
+                .to_string(),
             ));
         }
         if !self.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi thay đổi thiết lập.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi thay đổi thiết lập.",
+                    "Connect the earbuds before changing settings."
+                )
+                .to_string(),
             ));
         }
         if plan.steps.is_empty() {
             self.emit_event(BackendEvent::Notice(
-                "Tai nghe đã ở thiết lập này; không cần gửi lại.".to_string(),
+                tr!(
+                    "Tai nghe đã ở thiết lập này; không cần gửi lại.",
+                    "The earbuds already use this setting; nothing to send."
+                )
+                .to_string(),
             ));
             return Ok(());
         }
@@ -466,7 +571,7 @@ impl BackendCore {
                 .any(|(k, v)| st.get_bool(k) != Some(*v))
             {
                 return Err(BackendError::Runtime(
-                    "Thiết lập tai nghe đã đổi trong lúc chờ xác nhận. Hãy chọn lại theo trạng thái mới."
+                    tr!("Thiết lập tai nghe đã đổi trong lúc chờ xác nhận. Hãy chọn lại theo trạng thái mới.", "Earbud settings changed while awaiting confirmation. Choose again based on the new status.")
                         .to_string(),
                 ));
             }
@@ -478,15 +583,20 @@ impl BackendCore {
                 if !self.is_connected() {
                     self.disconnect_internal().await;
                 }
-                let err = "Đã dừng quy trình vì ứng dụng đang đóng.";
+                let err = tr!(
+                    "Đã dừng quy trình vì ứng dụng đang đóng.",
+                    "Workflow stopped because the app is closing."
+                );
                 let detail = if completed.is_empty() {
                     String::new()
                 } else {
-                    format!("Đã hoàn tất: {}. ", completed.join("; "))
+                    tr!("Đã hoàn tất: {}. ", "Completed: {}. ", completed.join("; "))
                 };
-                return Err(BackendError::Runtime(format!(
+                return Err(BackendError::Runtime(tr!(
                     "{}Chưa xác nhận hoàn tất toàn bộ thay đổi. {}",
-                    detail, err
+                    "{}Not all changes were confirmed. {}",
+                    detail,
+                    err
                 )));
             }
             self.emit_event(BackendEvent::Notice(format!(
@@ -511,11 +621,13 @@ impl BackendCore {
                 let detail = if completed.is_empty() {
                     String::new()
                 } else {
-                    format!("Đã hoàn tất: {}. ", completed.join("; "))
+                    tr!("Đã hoàn tất: {}. ", "Completed: {}. ", completed.join("; "))
                 };
-                return Err(BackendError::Runtime(format!(
+                return Err(BackendError::Runtime(tr!(
                     "{}Chưa xác nhận hoàn tất toàn bộ thay đổi. {}",
-                    detail, e
+                    "{}Not all changes were confirmed. {}",
+                    detail,
+                    e
                 )));
             }
             completed.push(step.title.clone());
@@ -531,11 +643,13 @@ impl BackendCore {
             let detail = if completed.is_empty() {
                 String::new()
             } else {
-                format!("Đã hoàn tất: {}. ", completed.join("; "))
+                tr!("Đã hoàn tất: {}. ", "Completed: {}. ", completed.join("; "))
             };
-            return Err(BackendError::Runtime(format!(
+            return Err(BackendError::Runtime(tr!(
                 "{}Chưa xác nhận hoàn tất toàn bộ thay đổi. {}",
-                detail, e
+                "{}Not all changes were confirmed. {}",
+                detail,
+                e
             )));
         }
         self.set_phase(ConnectionPhase::Ready);
@@ -553,16 +667,18 @@ impl BackendCore {
             let detail = if completed.is_empty() {
                 String::new()
             } else {
-                format!("Đã hoàn tất: {}. ", completed.join("; "))
+                tr!("Đã hoàn tất: {}. ", "Completed: {}. ", completed.join("; "))
             };
-            return Err(BackendError::Runtime(format!(
+            return Err(BackendError::Runtime(tr!(
                 "{}Chưa xác nhận hoàn tất toàn bộ thay đổi. Trạng thái cuối khác lựa chọn đã xác nhận.",
+                "{}Not all changes were confirmed. The final status differs from the confirmed choice.",
                 detail
             )));
         }
 
-        self.emit_event(BackendEvent::Notice(format!(
+        self.emit_event(BackendEvent::Notice(tr!(
             "Đã hoàn tất và đọc lại xác nhận: {}.",
+            "Completed and confirmed by readback: {}.",
             plan.title
         )));
         Ok(())
@@ -573,7 +689,11 @@ impl BackendCore {
         if let Err(e) = self.send(&p::request(step.setter, &[step.value])).await {
             self.record(
                 "?",
-                &format!("Kiểm tra sau khi gửi lệnh bị gián đoạn: {}", e),
+                &tr!(
+                    "Kiểm tra sau khi gửi lệnh bị gián đoạn: {}",
+                    "Post-command check interrupted: {}",
+                    e
+                ),
             );
         }
 
@@ -587,7 +707,11 @@ impl BackendCore {
             }
             if self.closing.load(Ordering::SeqCst) {
                 return Err(BackendError::Runtime(
-                    "Đã dừng quy trình vì ứng dụng đang đóng.".to_string(),
+                    tr!(
+                        "Đã dừng quy trình vì ứng dụng đang đóng.",
+                        "Workflow stopped because the app is closing."
+                    )
+                    .to_string(),
                 ));
             }
             tokio::time::sleep(step_sleep).await;
@@ -595,15 +719,20 @@ impl BackendCore {
             if !self.is_connected() {
                 let Some(ref addr) = address else {
                     return Err(BackendError::Connection(
-                        "Không còn địa chỉ tai nghe để kết nối lại.".to_string(),
+                        tr!(
+                            "Không còn địa chỉ tai nghe để kết nối lại.",
+                            "No earbuds address left to reconnect to."
+                        )
+                        .to_string(),
                     ));
                 };
                 self.set_phase(ConnectionPhase::Reconnecting {
                     attempt: attempt + 1,
                     max_attempts: 25,
                 });
-                self.emit_event(BackendEvent::Notice(format!(
+                self.emit_event(BackendEvent::Notice(tr!(
                     "Tai nghe đang khởi động lại. Đang kết nối lại (lần {})…",
+                    "Earbuds restarting. Reconnecting (attempt {})…",
                     attempt + 1
                 )));
                 let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -621,7 +750,10 @@ impl BackendCore {
                 match tokio::time::timeout(remaining, reconn_fut).await {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) => {
-                        self.record("?", &format!("Đọc lại sau thay đổi: {}", e));
+                        self.record(
+                            "?",
+                            &tr!("Đọc lại sau thay đổi: {}", "Re-read after change: {}", e),
+                        );
                         continue;
                     }
                     Err(_) => {
@@ -648,7 +780,10 @@ impl BackendCore {
                     return Err(BackendError::CommandRejected(msg));
                 }
                 Err(e) => {
-                    self.record("?", &format!("Đọc lại sau thay đổi: {}", e));
+                    self.record(
+                        "?",
+                        &tr!("Đọc lại sau thay đổi: {}", "Re-read after change: {}", e),
+                    );
                 }
             }
         }
@@ -656,8 +791,9 @@ impl BackendCore {
         if !self.is_connected() {
             self.disconnect_internal().await;
         }
-        Err(BackendError::Runtime(format!(
+        Err(BackendError::Runtime(tr!(
             "Tai nghe chưa xác nhận bước “{}”. Trạng thái đang hiển thị là phản hồi đọc được gần nhất.",
+            "The earbuds did not confirm step “{}”. The status shown is the latest reply read.",
             step.title
         )))
     }

@@ -1,5 +1,6 @@
 //! Persistent user configuration with validation, corruption backup, and atomic file save.
 
+use crate::i18n::Language;
 use crate::presets;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -25,9 +26,9 @@ pub enum ThemeMode {
 impl ThemeMode {
     pub fn label(&self) -> &'static str {
         match self {
-            ThemeMode::Light => "Sáng",
-            ThemeMode::Dark => "Tối",
-            ThemeMode::System => "Hệ thống",
+            ThemeMode::Light => tr!("Sáng", "Light"),
+            ThemeMode::Dark => tr!("Tối", "Dark"),
+            ThemeMode::System => tr!("Hệ thống", "System"),
         }
     }
 }
@@ -41,6 +42,9 @@ pub struct SettingsData {
     pub presets: BTreeMap<String, Vec<i32>>,
     #[serde(default)]
     pub theme: ThemeMode,
+    /// Interface language; `None` follows the OS locale until the user picks one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<Language>,
 }
 
 impl Default for SettingsData {
@@ -52,6 +56,7 @@ impl Default for SettingsData {
             eq: vec![0; 10],
             presets: BTreeMap::new(),
             theme: ThemeMode::Light,
+            language: None,
         }
     }
 }
@@ -142,7 +147,10 @@ fn corrupt_backup_path(path: &Path) -> Result<PathBuf, std::io::Error> {
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::AlreadyExists,
-        "Không tạo được tên sao lưu cấu hình duy nhất",
+        tr!(
+            "Không tạo được tên sao lưu cấu hình duy nhất",
+            "Could not create a unique settings backup name"
+        ),
     ))
 }
 
@@ -267,16 +275,18 @@ impl Settings {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => match backup_corrupt_by_rename(&path) {
                 Ok(bak) => {
-                    load_warning = Some(format!(
+                    load_warning = Some(tr!(
                         "Không kiểm tra được tệp cấu hình ({}); đã sao lưu sang {}.",
+                        "Could not check the settings file ({}); backed up to {}.",
                         e,
                         backup_name(&bak)
                     ));
                 }
                 Err(bak_err) => {
                     save_blocked = true;
-                    load_warning = Some(format!(
+                    load_warning = Some(tr!(
                         "Không kiểm tra và không sao lưu được tệp cấu hình ({}; {}); đã khóa ghi đè.",
+                        "Could not check or back up the settings file ({}; {}); overwriting is locked.",
                         e, bak_err
                     ));
                 }
@@ -288,15 +298,17 @@ impl Settings {
             {
                 match backup_corrupt_by_rename(&path) {
                     Ok(bak) => {
-                        load_warning = Some(format!(
+                        load_warning = Some(tr!(
                             "Tệp cấu hình không hợp lệ hoặc vượt quá 1 MiB; đã sao lưu sang {}.",
+                            "Settings file is invalid or larger than 1 MiB; backed up to {}.",
                             backup_name(&bak)
                         ));
                     }
                     Err(bak_err) => {
                         save_blocked = true;
-                        load_warning = Some(format!(
+                        load_warning = Some(tr!(
                             "Tệp cấu hình không hợp lệ hoặc vượt quá 1 MiB và không sao lưu được ({}); đã khóa ghi đè.",
+                            "Settings file is invalid or larger than 1 MiB and could not be backed up ({}); overwriting is locked.",
                             bak_err
                         ));
                     }
@@ -309,16 +321,18 @@ impl Settings {
             }) {
                 Err(e) => match backup_corrupt_by_rename(&path) {
                     Ok(bak) => {
-                        load_warning = Some(format!(
+                        load_warning = Some(tr!(
                             "Không đọc được tệp cấu hình ({}); đã sao lưu sang {}.",
+                            "Could not read the settings file ({}); backed up to {}.",
                             e,
                             backup_name(&bak)
                         ));
                     }
                     Err(bak_err) => {
                         save_blocked = true;
-                        load_warning = Some(format!(
+                        load_warning = Some(tr!(
                             "Không đọc và không sao lưu được tệp cấu hình ({}; {}); đã khóa ghi đè.",
+                            "Could not read or back up the settings file ({}; {}); overwriting is locked.",
                             e, bak_err
                         ));
                     }
@@ -326,15 +340,17 @@ impl Settings {
                 Ok(raw) if raw.len() as u64 > MAX_SETTINGS_BYTES => {
                     match backup_corrupt_by_rename(&path) {
                         Ok(bak) => {
-                            load_warning = Some(format!(
+                            load_warning = Some(tr!(
                                 "Tệp cấu hình vượt quá 1 MiB; đã sao lưu sang {}.",
+                                "Settings file is larger than 1 MiB; backed up to {}.",
                                 backup_name(&bak)
                             ));
                         }
                         Err(bak_err) => {
                             save_blocked = true;
-                            load_warning = Some(format!(
+                            load_warning = Some(tr!(
                                 "Tệp cấu hình vượt quá 1 MiB và không sao lưu được ({}); đã khóa ghi đè.",
+                                "Settings file is larger than 1 MiB and could not be backed up ({}); overwriting is locked.",
                                 bak_err
                             ));
                         }
@@ -396,18 +412,27 @@ impl Settings {
                                 _ => partial_corruption = true,
                             }
                         }
+                        if let Some(lang_val) = map.get("language") {
+                            match lang_val.as_str().and_then(Language::from_code) {
+                                Some(lang) => data.language = Some(lang),
+                                None if lang_val.is_null() => {}
+                                None => partial_corruption = true,
+                            }
+                        }
                         if partial_corruption {
                             match backup_corrupt_file(&path, &raw) {
                                 Ok(bak) => {
-                                    load_warning = Some(format!(
+                                    load_warning = Some(tr!(
                                         "Một số mục cấu hình không hợp lệ đã được sao lưu sang {}.",
+                                        "Some invalid settings entries were backed up to {}.",
                                         backup_name(&bak)
                                     ));
                                 }
                                 Err(bak_err) => {
                                     save_blocked = true;
-                                    load_warning = Some(format!(
+                                    load_warning = Some(tr!(
                                         "Một số mục cấu hình không hợp lệ và không sao lưu được ({}); đã khóa ghi đè.",
+                                        "Some settings entries are invalid and could not be backed up ({}); overwriting is locked.",
                                         bak_err
                                     ));
                                 }
@@ -416,15 +441,17 @@ impl Settings {
                     }
                     _ => match backup_corrupt_file(&path, &raw) {
                         Ok(bak) => {
-                            load_warning = Some(format!(
+                            load_warning = Some(tr!(
                                 "Cấu hình cũ bị lỗi cú pháp; đã sao lưu sang {} và khởi tạo mặc định.",
+                                "Old settings had a syntax error; backed up to {} and reset to defaults.",
                                 backup_name(&bak)
                             ));
                         }
                         Err(bak_err) => {
                             save_blocked = true;
-                            load_warning = Some(format!(
+                            load_warning = Some(tr!(
                                 "Cấu hình cũ bị lỗi cú pháp và không sao lưu được ({}); đã khóa ghi đè.",
+                                "Old settings had a syntax error and could not be backed up ({}); overwriting is locked.",
                                 bak_err
                             ));
                         }
@@ -443,9 +470,10 @@ impl Settings {
 
     pub fn save(&self) -> Result<(), std::io::Error> {
         if self.save_blocked {
-            return Err(std::io::Error::other(
+            return Err(std::io::Error::other(tr!(
                 "Đã khóa ghi cấu hình vì không sao lưu được tệp cấu hình cũ.",
-            ));
+                "Settings saving is locked because the old settings file could not be backed up."
+            )));
         }
         let mut text = serde_json::to_string_pretty(&self.data)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;

@@ -21,6 +21,7 @@ Tệp này ghi lại các bất biến kiến trúc và an toàn phần cứng b
 - Trong giao diện `egui` (`src/ui/`):
   - Dùng bảng màu động `ui_palette(ui)` / `palette(ctx)` để hỗ trợ đầy đủ cả giao diện **Sáng** và **Tối**.
   - Dùng `setting_row` và `draw_card_header_with_right` (cấp phát vùng điều khiển bên phải trước, giới hạn chiều rộng văn bản bên trái sau) để không bao giờ tràn hoặc đè chữ ở kích thước tối thiểu `860×620`.
+  - Mọi chuỗi hiển thị cho người dùng (nhãn, thông báo, lỗi, hộp thoại xác nhận) phải viết dạng cặp `tr!("tiếng Việt", "English")` (xem `src/i18n.rs`). Không dịch khóa nội bộ `protocol::GESTURES` / `protocol::OPERATIONS`; khi hiển thị dùng `i18n::protocol_label`. Chuỗi backend mà giao diện cần nhận diện phải khai báo trong `i18n::notice`.
   - Mọi ký tự đặc biệt mới đưa vào chuỗi giao diện phải vượt qua kiểm thử độ phủ glyph trong `src/ui/tests.rs` (phông `BeVietnamPro` không có `→` `U+2192`; dùng `•`, `·` hoặc biểu tượng vector).
 
 ## 3. Cổng Kiểm chứng Chất lượng Trước Khi Commit / Phát hành

@@ -37,7 +37,7 @@ impl GattClient for BtleplugClient {
     fn write_tx(&self, packet: Vec<u8>) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
             if !self.is_connected() {
-                return Err("Bluetooth đã ngắt kết nối".to_string());
+                return Err(tr!("Bluetooth đã ngắt kết nối", "Bluetooth disconnected").to_string());
             }
             self.peripheral
                 .write(&self.tx_char, &packet, WriteType::WithResponse)
@@ -134,12 +134,20 @@ impl BackendCore {
         let client = lock(&self.client).clone();
         let Some(client) = client else {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         };
         if !client.is_connected() {
             return Err(BackendError::Connection(
-                "Kết nối tai nghe trước khi điều chỉnh.".to_string(),
+                tr!(
+                    "Kết nối tai nghe trước khi điều chỉnh.",
+                    "Connect the earbuds before making changes."
+                )
+                .to_string(),
             ));
         }
         self.record(">>", &p::hex_encode_spaced(packet));
@@ -147,7 +155,7 @@ impl BackendCore {
             Ok(Ok(())) => Ok(()),
             Ok(Err(e)) => Err(BackendError::Connection(e)),
             Err(_) => Err(BackendError::Runtime(
-                "Ghi GATT quá thời gian chờ".to_string(),
+                tr!("Ghi GATT quá thời gian chờ", "GATT write timed out").to_string(),
             )),
         }
     }
@@ -162,7 +170,11 @@ impl BackendCore {
 
         if packet.len() < 4 {
             return Err(BackendError::Runtime(
-                "Gói truy vấn Bluetooth không hợp lệ (< 4 byte).".to_string(),
+                tr!(
+                    "Gói truy vấn Bluetooth không hợp lệ (< 4 byte).",
+                    "Invalid Bluetooth query packet (< 4 bytes)."
+                )
+                .to_string(),
             ));
         }
         let _guard = self.wire_lock.lock().await;
@@ -189,9 +201,11 @@ impl BackendCore {
             Ok(Ok(reply)) => {
                 drop(_clear_pending);
                 if reply.status != 0 {
-                    return Err(BackendError::CommandRejected(format!(
+                    return Err(BackendError::CommandRejected(tr!(
                         "Tai nghe từ chối lệnh {:04X} (mã {}).",
-                        command, reply.status
+                        "Earbuds rejected command {:04X} (code {}).",
+                        command,
+                        reply.status
                     )));
                 }
                 Ok(reply)
@@ -200,8 +214,11 @@ impl BackendCore {
                 drop(_clear_pending);
                 self.disconnect_for_session(epoch).await;
                 Err(BackendError::Runtime(
-                    "Bluetooth không phản hồi; đã đóng kênh điều khiển. Hãy kết nối lại."
-                        .to_string(),
+                    tr!(
+                        "Bluetooth không phản hồi; đã đóng kênh điều khiển. Hãy kết nối lại.",
+                        "Bluetooth not responding; control channel closed. Please reconnect."
+                    )
+                    .to_string(),
                 ))
             }
         }
@@ -247,14 +264,22 @@ impl BackendCore {
                 drop(_clear_stream);
                 self.disconnect_for_session(epoch).await;
                 return Err(BackendError::Runtime(
-                    "Bluetooth không phản hồi khi đọc danh sách thiết bị.".to_string(),
+                    tr!(
+                        "Bluetooth không phản hồi khi đọc danh sách thiết bị.",
+                        "Bluetooth did not respond while reading the device list."
+                    )
+                    .to_string(),
                 ));
             }
         };
 
         if first.status != 0 {
             drop(_clear_stream);
-            let msg = format!("Tai nghe từ chối lệnh 032C (mã {}).", first.status);
+            let msg = tr!(
+                "Tai nghe từ chối lệnh 032C (mã {}).",
+                "Earbuds rejected command 032C (code {}).",
+                first.status
+            );
             self.record("?", &msg);
             return Ok(());
         }

@@ -72,23 +72,41 @@ impl Page {
 
     pub fn title(&self) -> &'static str {
         match self {
-            Page::Overview => "Tổng quan",
+            Page::Overview => tr!("Tổng quan", "Overview"),
             Page::Equalizer => "Equalizer",
-            Page::Gestures => "Cảm ứng",
-            Page::Multipoint => "Hai thiết bị",
-            Page::Earbuds => "Tai nghe",
-            Page::Application => "Ứng dụng",
+            Page::Gestures => tr!("Cảm ứng", "Touch controls"),
+            Page::Multipoint => tr!("Hai thiết bị", "Multipoint"),
+            Page::Earbuds => tr!("Tai nghe", "Earbuds"),
+            Page::Application => tr!("Ứng dụng", "App"),
         }
     }
 
     pub fn subtitle(&self) -> &'static str {
         match self {
-            Page::Overview => "Kiểm soát chống ồn, pin và chế độ nghe tức thì",
-            Page::Equalizer => "Tinh chỉnh trực quan 10 dải tần số theo phần cứng TW600",
-            Page::Gestures => "Tùy biến thao tác chạm và khóa cảm ứng từng bên tai",
-            Page::Multipoint => "Quản lý kết nối đồng thời hai thiết bị Bluetooth",
-            Page::Earbuds => "Âm thanh, đàm thoại, codec Bluetooth và tìm tai nghe",
-            Page::Application => "Giao diện, tự kết nối, phím tắt và nhật ký chẩn đoán BLE",
+            Page::Overview => tr!(
+                "Kiểm soát chống ồn, pin và chế độ nghe tức thì",
+                "Noise control, battery and listening modes at a glance"
+            ),
+            Page::Equalizer => tr!(
+                "Tinh chỉnh trực quan 10 dải tần số theo phần cứng TW600",
+                "Visual tuning of the 10 TW600 hardware bands"
+            ),
+            Page::Gestures => tr!(
+                "Tùy biến thao tác chạm và khóa cảm ứng từng bên tai",
+                "Customize tap actions and touch lock per earbud"
+            ),
+            Page::Multipoint => tr!(
+                "Quản lý kết nối đồng thời hai thiết bị Bluetooth",
+                "Manage two simultaneous Bluetooth connections"
+            ),
+            Page::Earbuds => tr!(
+                "Âm thanh, đàm thoại, codec Bluetooth và tìm tai nghe",
+                "Audio, calls, Bluetooth codecs and Find earbuds"
+            ),
+            Page::Application => tr!(
+                "Giao diện, tự kết nối, phím tắt và nhật ký chẩn đoán BLE",
+                "Theme, auto-reconnect, shortcuts and BLE diagnostic log"
+            ),
         }
     }
 
@@ -181,7 +199,14 @@ pub struct StudioApp {
 impl StudioApp {
     /// Initialize `StudioApp` and optionally configure `eframe` fonts, theme, and event wakeup.
     pub fn new(cc: Option<&eframe::CreationContext<'_>>, smoke: bool, connect_last: bool) -> Self {
+        // Tests keep the deterministic (thread-local, Vietnamese) default language.
+        #[cfg(not(test))]
+        crate::i18n::set(crate::i18n::detect_system());
         let settings = Settings::new(None);
+        #[cfg(not(test))]
+        if let Some(lang) = settings.data.language {
+            crate::i18n::set(lang);
+        }
         let (event_tx, event_rx) = mpsc::unbounded_channel();
         let (busy_tx, busy_rx) = mpsc::unbounded_channel();
 
@@ -214,12 +239,20 @@ impl StudioApp {
             (warn, NoticeTone::Warning)
         } else if !smoke && startup_connect {
             (
-                "Đang chuẩn bị kết nối tai nghe…".to_string(),
+                tr!(
+                    "Đang chuẩn bị kết nối tai nghe…",
+                    "Preparing to connect to the earbuds…"
+                )
+                .to_string(),
                 NoticeTone::Info,
             )
         } else {
             (
-                "Sẵn sàng • Bấm Quét BLE hoặc chọn tai nghe để bắt đầu.".to_string(),
+                tr!(
+                    "Sẵn sàng • Bấm Quét BLE hoặc chọn tai nghe để bắt đầu.",
+                    "Ready • Click Scan BLE or pick your earbuds to start."
+                )
+                .to_string(),
                 NoticeTone::Info,
             )
         };
@@ -259,7 +292,7 @@ impl StudioApp {
             draft_balance: 50,
             balance_dirty: false,
             volume_value: 50,
-            volume_label: "— • Đầu ra EarFun".to_string(),
+            volume_label: tr!("— • Đầu ra EarFun", "— • EarFun output").to_string(),
             draft_keys,
             preset_options,
             selected_preset_idx: 0,
@@ -331,6 +364,19 @@ impl StudioApp {
         }
     }
 
+    /// Switch the interface language, persist it, and rebuild cached translated labels.
+    pub fn set_language(&mut self, lang: crate::i18n::Language) {
+        crate::i18n::set(lang);
+        if self.settings.data.language != Some(lang) {
+            self.settings.data.language = Some(lang);
+            self.save_settings();
+        }
+        self.preset_options = presets::options(&self.settings.data.presets);
+        if self.selected_preset_idx >= self.preset_options.len() {
+            self.selected_preset_idx = 0;
+        }
+    }
+
     pub fn cycle_theme_mode(&mut self, ctx: &egui::Context) {
         let next = match self.settings.data.theme {
             ThemeMode::Light => ThemeMode::Dark,
@@ -339,7 +385,11 @@ impl StudioApp {
         };
         self.set_theme_mode(ctx, next);
         self.set_notice(
-            format!("Đã chuyển giao diện sang chế độ: {}.", next.label()),
+            tr!(
+                "Đã chuyển giao diện sang chế độ: {}.",
+                "Switched to {} theme.",
+                next.label()
+            ),
             NoticeTone::Info,
         );
     }
@@ -355,7 +405,14 @@ impl StudioApp {
             return;
         }
         if let Err(e) = self.settings.save() {
-            self.show_notice(format!("Không lưu được cấu hình: {}", e), true);
+            self.show_notice(
+                tr!(
+                    "Không lưu được cấu hình: {}",
+                    "Could not save settings: {}",
+                    e
+                ),
+                true,
+            );
         }
     }
 
@@ -414,12 +471,18 @@ impl StudioApp {
                 match self.connection {
                     ConnectionStatus::Connected => {
                         self.set_notice(
-                            "Đã kết nối và đồng bộ EarFun Air Pro 4.",
+                            tr!(
+                                "Đã kết nối và đồng bộ EarFun Air Pro 4.",
+                                "Connected and synced EarFun Air Pro 4."
+                            ),
                             NoticeTone::Success,
                         );
                     }
                     ConnectionStatus::Disconnected => {
-                        self.set_notice("Chưa kết nối tai nghe.", NoticeTone::Info);
+                        self.set_notice(
+                            tr!("Chưa kết nối tai nghe.", "Earbuds not connected."),
+                            NoticeTone::Info,
+                        );
                     }
                     ConnectionStatus::Connecting => {}
                 }
@@ -441,19 +504,19 @@ impl StudioApp {
                 self.volume_label = label;
             }
             BackendEvent::Notice(msg) => {
-                if msg.starts_with("Đang phát tiếng tìm") {
+                if crate::i18n::notice::FIND_STARTED.starts(&msg) {
                     self.find_until = Some(Instant::now() + Duration::from_secs(10));
-                } else if msg.starts_with("Đã gửi dừng tiếng tìm") {
+                } else if crate::i18n::notice::FIND_STOPPED.starts(&msg) {
                     self.find_until = None;
                 }
-                if msg == "Đã đọc trạng thái trực tiếp từ tai nghe." {
+                if crate::i18n::notice::STATE_READ.is(&msg) {
                     if self.manual_query_pending {
                         self.manual_query_pending = false;
                     } else if self.busy == 0 {
                         return;
                     }
                 }
-                let tone = if msg.starts_with("Đang ") {
+                let tone = if crate::i18n::notice::is_progress(&msg) {
                     NoticeTone::Info
                 } else {
                     NoticeTone::Success
@@ -568,7 +631,13 @@ impl StudioApp {
             return;
         }
         if self.selected_device_idx >= self.devices.len() {
-            self.show_notice("Bấm Quét BLE và chọn tai nghe trước.", true);
+            self.show_notice(
+                tr!(
+                    "Bấm Quét BLE và chọn tai nghe trước.",
+                    "Click Scan BLE and pick your earbuds first."
+                ),
+                true,
+            );
             return;
         }
         let addr = self.devices[self.selected_device_idx].0.clone();
@@ -584,7 +653,13 @@ impl StudioApp {
             Err(e) => self.show_notice(e, true),
             Ok(plan) => {
                 if plan.steps.is_empty() {
-                    self.set_notice("Tai nghe đã ở thiết lập này.", NoticeTone::Info);
+                    self.set_notice(
+                        tr!(
+                            "Tai nghe đã ở thiết lập này.",
+                            "The earbuds already use this setting."
+                        ),
+                        NoticeTone::Info,
+                    );
                     return;
                 }
                 let msg = plan.confirmation();
@@ -667,7 +742,10 @@ pub fn run_headless_smoke_test() {
     let ctx = egui::Context::default();
     configure_fonts(&ctx);
     let mut app = StudioApp::new(None, true, false);
-    for (mode, theme_label) in [(ThemeMode::Light, "Sáng"), (ThemeMode::Dark, "Tối")] {
+    for (mode, theme_label) in [
+        (ThemeMode::Light, tr!("Sáng", "Light")),
+        (ThemeMode::Dark, tr!("Tối", "Dark")),
+    ] {
         app.settings.data.theme = mode;
         apply_theme(&ctx, mode);
         for viewport_size in [Vec2::new(860.0, 620.0), Vec2::new(1060.0, 760.0)] {

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use earfun_studio::tr;
 use earfun_studio::ui::{build_app_icon, run_headless_smoke_test, StudioApp};
 use eframe::egui;
 
@@ -24,15 +25,33 @@ fn main() -> eframe::Result<()> {
                 return Ok(());
             }
             "--help" | "-h" => {
+                earfun_studio::i18n::set(earfun_studio::i18n::detect_system());
                 println!(
-                    "EarFun Studio {} cho Windows & Ubuntu / TW600",
-                    env!("CARGO_PKG_VERSION")
+                    "{}",
+                    tr!(
+                        "EarFun Studio {} cho Windows & Ubuntu / TW600",
+                        "EarFun Studio {} for Windows & Ubuntu / TW600",
+                        env!("CARGO_PKG_VERSION")
+                    )
                 );
                 println!(
-                    "  --smoke-test    Kiểm tra khởi tạo 6 trang giao diện, không truy cập Bluetooth"
+                    "  --smoke-test    {}",
+                    tr!(
+                        "Kiểm tra khởi tạo 6 trang giao diện, không truy cập Bluetooth",
+                        "Check that all 6 UI pages initialize, without Bluetooth access"
+                    )
                 );
-                println!("  --connect-last  Kết nối thiết bị cuối sau khi mở cửa sổ");
-                println!("  --version       Hiển thị phiên bản ứng dụng");
+                println!(
+                    "  --connect-last  {}",
+                    tr!(
+                        "Kết nối thiết bị cuối sau khi mở cửa sổ",
+                        "Connect to the last device after the window opens"
+                    )
+                );
+                println!(
+                    "  --version       {}",
+                    tr!("Hiển thị phiên bản ứng dụng", "Show the app version")
+                );
                 return Ok(());
             }
             _ => {}

@@ -67,6 +67,7 @@
 - **Touch Controls**: Configure 8 touch actions (single/double/triple tap and hold for L/R) filtered strictly to TW600 firmware capabilities, plus independent left/right touch locks.
 - **Multipoint Management**: Inspect paired devices stored on the headset, connect/disconnect, trigger pairing mode, and resolve bidirectional LDAC ↔ Multipoint dependencies through explicit confirmation workflows.
 - **Codecs & Bluetooth Mode**: Toggle `LDAC`, `aptX`, `aptX Adaptive`, `aptX Lossless` and switch between *Standard Bluetooth · Google Fast Pair* and *LE Audio* with automated reconnect and state readback verification.
+- **Interface Language**: Vietnamese or English, switchable live under *App › Language*. The first launch follows the OS locale (`LANG`/`LC_ALL`/`LC_MESSAGES`; Vietnamese when unset) and the choice is saved in `settings.json`.
 - **Audio & Diagnostics**: Prompt volume, call microphone selection, hearing protection limit (`50–90 dB`), L/R balance, 10-second Find My Earbuds (with immediate non-blocking stop), Factory Reset, Ubuntu PipeWire/WirePlumber sink volume control, and MAC-redacted BLE packet logs.
 
 ## Download & Installation

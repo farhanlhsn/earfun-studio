@@ -18,8 +18,16 @@ impl StudioApp {
 
         ui.columns(2, |cols| {
             for (col_idx, (side, title, sub_hint)) in [
-                ("L", "Tai trái (L)", "Chọn thao tác chạm bên trái"),
-                ("R", "Tai phải (R)", "Chọn thao tác chạm bên phải"),
+                (
+                    "L",
+                    tr!("Tai trái (L)", "Left earbud (L)"),
+                    tr!("Chọn thao tác chạm bên trái", "Choose left touch actions"),
+                ),
+                (
+                    "R",
+                    tr!("Tai phải (R)", "Right earbud (R)"),
+                    tr!("Chọn thao tác chạm bên phải", "Choose right touch actions"),
+                ),
             ]
             .into_iter()
             .enumerate()
@@ -39,7 +47,7 @@ impl StudioApp {
                             if locked {
                                 status_pill(
                                     ui,
-                                    "Đã khóa",
+                                    tr!("Đã khóa", "Locked"),
                                     pal.warn_bg,
                                     pal.warn_border,
                                     pal.warn_text,
@@ -85,14 +93,14 @@ impl StudioApp {
                         let selected_label = current_idx
                             .checked_sub(1)
                             .and_then(|i| p::OPERATIONS.get(i))
-                            .map(|(lbl, _)| *lbl)
+                            .map(|&(lbl, _)| crate::i18n::protocol_label(lbl))
                             .unwrap_or("—");
 
                         let tap_badge = match *gesture {
                             "Chạm một lần" => "1×",
                             "Chạm hai lần" => "2×",
                             "Chạm ba lần" => "3×",
-                            _ => "Giữ",
+                            _ => tr!("Giữ", "Hold"),
                         };
 
                         let allowed_ops = p::allowed_operations(gesture, fw_version.as_deref());
@@ -131,7 +139,7 @@ impl StudioApp {
                                                     ui.selectable_value(
                                                         &mut new_idx,
                                                         full_pos + 1,
-                                                        *op_name,
+                                                        crate::i18n::protocol_label(op_name),
                                                     );
                                                 }
                                             }
@@ -172,7 +180,7 @@ impl StudioApp {
                                 );
                                 ui.add(
                                     egui::Label::new(
-                                        RichText::new(*gesture)
+                                        RichText::new(crate::i18n::protocol_label(gesture))
                                             .font(font_medium(if is_compact { 11.8 } else { 12.8 }))
                                             .color(row_fg),
                                     )
@@ -211,15 +219,21 @@ impl StudioApp {
                                 ui.set_max_width(rem);
                                 ui.spacing_mut().item_spacing.y = 1.5;
                                 ui.label(
-                                    RichText::new("Tắt cảm ứng bên này")
-                                        .font(font_medium(12.8))
-                                        .color(pal.text_primary),
+                                    RichText::new(tr!(
+                                        "Tắt cảm ứng bên này",
+                                        "Disable touch on this side"
+                                    ))
+                                    .font(font_medium(12.8))
+                                    .color(pal.text_primary),
                                 );
                                 ui.add(
                                     egui::Label::new(
-                                        RichText::new("Tránh chạm nhầm khi nằm nghỉ")
-                                            .size(11.0)
-                                            .color(pal.text_subtitle),
+                                        RichText::new(tr!(
+                                            "Tránh chạm nhầm khi nằm nghỉ",
+                                            "Avoid accidental taps while lying down"
+                                        ))
+                                        .size(11.0)
+                                        .color(pal.text_subtitle),
                                     )
                                     .wrap(),
                                 );
@@ -233,7 +247,10 @@ impl StudioApp {
         ui.add_space(8.0);
         ui.label(
             RichText::new(
-                "Các tùy chọn cảm ứng được lọc chính xác theo khả năng phần cứng TW600 và phiên bản firmware hiện tại.",
+                tr!(
+                    "Các tùy chọn cảm ứng được lọc chính xác theo khả năng phần cứng TW600 và phiên bản firmware hiện tại.",
+                    "Touch options are filtered by TW600 hardware support and the current firmware version."
+                ),
             )
             .size(11.4)
             .color(pal.text_muted),

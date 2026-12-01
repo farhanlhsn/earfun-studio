@@ -155,9 +155,9 @@ impl StudioApp {
                             let theme_btn_w = 30.0;
                             let bt_btn_w = (bottom_w - theme_btn_w - 6.0).max(96.0);
                             let sys_bt_label = if cfg!(target_os = "windows") {
-                                "Cài đặt Bluetooth"
+                                tr!("Cài đặt Bluetooth", "Bluetooth settings")
                             } else {
-                                "Bluetooth hệ thống"
+                                tr!("Bluetooth hệ thống", "System Bluetooth")
                             };
                             let bt_btn = egui::Button::new(
                                 RichText::new(sys_bt_label)
@@ -173,7 +173,10 @@ impl StudioApp {
                                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                             }
                             if bt_resp
-                                .on_hover_text("Mở cửa sổ ghép nối Bluetooth của hệ điều hành")
+                                .on_hover_text(tr!(
+                                    "Mở cửa sổ ghép nối Bluetooth của hệ điều hành",
+                                    "Open the system Bluetooth pairing window"
+                                ))
                                 .clicked()
                             {
                                 if let Err(e) = audio::open_bluetooth_settings() {
@@ -203,8 +206,9 @@ impl StudioApp {
                                 IconKind::Moon
                             };
                             draw_vector_icon(ui.painter(), th_rect.shrink(6.8), th_icon, p.accent);
-                            let tip = format!(
+                            let tip = tr!(
                                 "Giao diện: {} (Nhấp để chuyển Sáng / Tối / Hệ thống • Alt+T)",
+                                "Theme: {} (Click to cycle Light / Dark / System • Alt+T)",
                                 self.settings.data.theme.label()
                             );
                             if th_resp.on_hover_text(tip).clicked() {
@@ -283,11 +287,15 @@ impl StudioApp {
                 let is_busy = self.busy > 0;
 
                 if self.is_connected() {
-                    if secondary_button(ui, "Ngắt kết nối", !is_busy).clicked() {
+                    if secondary_button(ui, tr!("Ngắt kết nối", "Disconnect"), !is_busy).clicked()
+                    {
                         toggle_conn = true;
                     }
-                    if secondary_button(ui, "Đọc lại", !is_busy)
-                        .on_hover_text("Đọc lại trạng thái trực tiếp từ tai nghe (F5)")
+                    if secondary_button(ui, tr!("Đọc lại", "Re-read"), !is_busy)
+                        .on_hover_text(tr!(
+                            "Đọc lại trạng thái trực tiếp từ tai nghe (F5)",
+                            "Re-read live status from the earbuds (F5)"
+                        ))
                         .clicked()
                     {
                         manual_refresh = true;
@@ -297,8 +305,9 @@ impl StudioApp {
                         if let Some(codec) = self.state.codec.as_deref() {
                             status_pill(ui, codec, p.info_bg, p.info_border, p.info_text);
                         }
-                        let bat_summary = format!(
+                        let bat_summary = tr!(
                             "L {} · R {} · Hộp {}",
+                            "L {} · R {} · Case {}",
                             Self::fmt_pct(self.state.bat_l),
                             Self::fmt_pct(self.state.bat_r),
                             Self::fmt_pct(self.state.bat_box),
@@ -308,23 +317,32 @@ impl StudioApp {
                 } else {
                     let can_connect = !is_busy && !self.devices.is_empty();
                     let conn_label = if self.connection == ConnectionStatus::Connecting {
-                        "Đang nối…"
+                        tr!("Đang nối…", "Connecting…")
                     } else {
-                        "Kết nối"
+                        tr!("Kết nối", "Connect")
                     };
                     if primary_button(ui, conn_label, can_connect)
                         .on_hover_text(if self.devices.is_empty() {
-                            "Bấm Quét BLE để tìm tai nghe trước"
+                            tr!(
+                                "Bấm Quét BLE để tìm tai nghe trước",
+                                "Click Scan BLE to find your earbuds first"
+                            )
                         } else {
-                            "Mở phiên điều khiển Bluetooth LE tới tai nghe đã chọn"
+                            tr!(
+                                "Mở phiên điều khiển Bluetooth LE tới tai nghe đã chọn",
+                                "Open a Bluetooth LE control session to the selected earbuds"
+                            )
                         })
                         .clicked()
                     {
                         toggle_conn = true;
                     }
 
-                    if secondary_button(ui, "Quét BLE", !is_busy)
-                        .on_hover_text("Quét tìm tai nghe EarFun Air Pro 4 trong 5 giây")
+                    if secondary_button(ui, tr!("Quét BLE", "Scan BLE"), !is_busy)
+                        .on_hover_text(tr!(
+                            "Quét tìm tai nghe EarFun Air Pro 4 trong 5 giây",
+                            "Scan for EarFun Air Pro 4 earbuds for 5 seconds"
+                        ))
                         .clicked()
                     {
                         scan_ble = true;
@@ -333,12 +351,14 @@ impl StudioApp {
                     let picker_w = (ui.available_width() * 0.36).clamp(132.0, 195.0);
                     ui.add_enabled_ui(!is_busy, |ui| {
                         let selected_label = if self.devices.is_empty() {
-                            "Chưa thấy tai nghe".to_string()
+                            tr!("Chưa thấy tai nghe", "No earbuds found").to_string()
                         } else {
                             self.devices
                                 .get(self.selected_device_idx)
                                 .map(|(_, name)| name.clone())
-                                .unwrap_or_else(|| "Chọn tai nghe".to_string())
+                                .unwrap_or_else(|| {
+                                    tr!("Chọn tai nghe", "Select earbuds").to_string()
+                                })
                         };
                         egui::ComboBox::from_id_salt("device_picker")
                             .width(picker_w)
@@ -350,9 +370,10 @@ impl StudioApp {
                             .show_ui(ui, |ui| {
                                 if self.devices.is_empty() {
                                     ui.label(
-                                        RichText::new(
+                                        RichText::new(tr!(
                                             "Chưa tìm thấy tai nghe. Hãy ghép đôi và bấm Quét BLE.",
-                                        )
+                                            "No earbuds found. Pair them, then click Scan BLE."
+                                        ))
                                         .size(12.0)
                                         .color(p.text_subtitle),
                                     );
@@ -467,13 +488,13 @@ impl StudioApp {
 
                 if let Some(dual) = self.state.dual {
                     let lbl = if dual {
-                        "Đa điểm: Bật"
+                        tr!("Đa điểm: Bật", "Multipoint: On")
                     } else {
-                        "Đa điểm: Tắt"
+                        tr!("Đa điểm: Tắt", "Multipoint: Off")
                     };
                     status_pill(ui, lbl, p.card_subtle_bg, p.ctrl_border, p.text_subtitle);
                 } else if !self.is_connected() && !self.devices.is_empty() {
-                    let lbl = format!("{} đã ghép", self.devices.len());
+                    let lbl = tr!("{} đã ghép", "{} paired", self.devices.len());
                     status_pill(ui, &lbl, p.card_subtle_bg, p.ctrl_border, p.text_subtitle);
                 }
                 if let Some(true) = self.state.game {
@@ -483,9 +504,17 @@ impl StudioApp {
 
             // 2. Three Battery Cards (Tai trái, Tai phải, Hộp sạc)
             let bat_items = [
-                ("Tai trái", self.state.bat_l, IconKind::Earbud),
-                ("Tai phải", self.state.bat_r, IconKind::Earbud),
-                ("Hộp sạc", self.state.bat_box, IconKind::Case),
+                (
+                    tr!("Tai trái", "Left earbud"),
+                    self.state.bat_l,
+                    IconKind::Earbud,
+                ),
+                (
+                    tr!("Tai phải", "Right earbud"),
+                    self.state.bat_r,
+                    IconKind::Earbud,
+                ),
+                (tr!("Hộp sạc", "Case"), self.state.bat_box, IconKind::Case),
             ];
             for (title, val, icon_kind) in bat_items {
                 let (bat_rect, bat_resp) =
@@ -537,7 +566,12 @@ impl StudioApp {
 
                 if let Some(v) = val {
                     let tip = if v <= 15 {
-                        format!("{}: {}% (Pin yếu — nên sạc sớm)", title, v)
+                        tr!(
+                            "{}: {}% (Pin yếu — nên sạc sớm)",
+                            "{}: {}% (Low battery — charge soon)",
+                            title,
+                            v
+                        )
                     } else {
                         format!("{}: {}%", title, v)
                     };

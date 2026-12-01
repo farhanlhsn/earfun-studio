@@ -9,17 +9,24 @@ use crate::ui::StudioApp;
 use crate::workflows;
 use eframe::egui::{self, CursorIcon, Pos2, Rect, RichText, Rounding, Sense, Stroke, Vec2};
 
-const ANC_SUB_MODES: &[(&str, &str, u8)] = &[
-    ("Mạnh", "DEFAULT", 2),
-    ("Cân bằng", "BALANCE", 3),
-    ("Thích ứng môi trường", "ADAPTIVE", 4),
-    ("Thích ứng tai", "EAR_ADAPTIVE", 0),
-    ("Giảm tiếng gió", "WIND", 1),
+/// `(label_vi, label_en, state_key, wire_value)`.
+const ANC_SUB_MODES: &[(&str, &str, &str, u8)] = &[
+    ("Mạnh", "Strong", "DEFAULT", 2),
+    ("Cân bằng", "Balanced", "BALANCE", 3),
+    (
+        "Thích ứng môi trường",
+        "Adaptive (environment)",
+        "ADAPTIVE",
+        4,
+    ),
+    ("Thích ứng tai", "Adaptive (ear fit)", "EAR_ADAPTIVE", 0),
+    ("Giảm tiếng gió", "Wind reduction", "WIND", 1),
 ];
 
-const AMBIENT_SUB_MODES: &[(&str, &str, u8)] = &[
-    ("Mặc định", "DEFAULT", 0),
-    ("Tự nhiên (Toàn dải)", "TOTAL", 1),
+/// `(label_vi, label_en, state_key, wire_value)`.
+const AMBIENT_SUB_MODES: &[(&str, &str, &str, u8)] = &[
+    ("Mặc định", "Default", "DEFAULT", 0),
+    ("Tự nhiên (Toàn dải)", "Natural (full range)", "TOTAL", 1),
 ];
 
 impl StudioApp {
@@ -44,7 +51,10 @@ impl StudioApp {
                         ui.add(
                             egui::Label::new(
                                 RichText::new(
-                                    "Bắt đầu nhanh: (1) Lấy tai nghe khỏi hộp sạc • (2) Ghép đôi Bluetooth trên máy • (3) Bấm Quét BLE rồi Kết nối ở góc trên phải.",
+                                    tr!(
+                                        "Bắt đầu nhanh: (1) Lấy tai nghe khỏi hộp sạc • (2) Ghép đôi Bluetooth trên máy • (3) Bấm Quét BLE rồi Kết nối ở góc trên phải.",
+                                        "Quick start: (1) Take the earbuds out of the case • (2) Pair them in your system Bluetooth settings • (3) Click Scan BLE, then Connect at the top right."
+                                    ),
                                 )
                                 .size(12.0)
                                 .color(p.info_text),
@@ -60,22 +70,29 @@ impl StudioApp {
         let current_noise = self.state.noise.clone();
 
         // Noise Control Card with 1-click mode cards + clean contextual sub-mode chips
-        draw_card(ui, Some("Kiểm soát tiếng ồn"), None, |ui| {
+        let noise_title = tr!("Kiểm soát tiếng ồn", "Noise control");
+        draw_card(ui, Some(noise_title), None, |ui| {
             let active_group = Self::noise_group(current_noise.as_deref());
             ui.columns(3, |cols| {
                 let modes = [
                     (
                         "normal",
-                        "Bình thường",
-                        "Tắt khử ồn & xuyên âm",
+                        tr!("Bình thường", "Normal"),
+                        tr!("Tắt khử ồn & xuyên âm", "ANC & transparency off"),
                         0u8,
                         IconKind::Normal,
                     ),
-                    ("anc", "Chống ồn", "Khử ồn chủ động ANC", 1u8, IconKind::Anc),
+                    (
+                        "anc",
+                        tr!("Chống ồn", "ANC"),
+                        tr!("Khử ồn chủ động ANC", "Active noise cancelling"),
+                        1u8,
+                        IconKind::Anc,
+                    ),
                     (
                         "ambient",
-                        "Xuyên âm",
-                        "Nghe âm xung quanh",
+                        tr!("Xuyên âm", "Transparency"),
+                        tr!("Nghe âm xung quanh", "Hear your surroundings"),
                         2u8,
                         IconKind::Ambient,
                     ),
@@ -94,7 +111,10 @@ impl StudioApp {
                         cols[i].ctx().set_cursor_icon(CursorIcon::PointingHand);
                     }
                     if !enabled {
-                        resp = resp.on_hover_text("Kết nối tai nghe để chuyển chế độ nghe");
+                        resp = resp.on_hover_text(tr!(
+                            "Kết nối tai nghe để chuyển chế độ nghe",
+                            "Connect the earbuds to change listening mode"
+                        ));
                     }
 
                     let fill = if is_active {
@@ -176,11 +196,12 @@ impl StudioApp {
                     let sub_avail = enabled && self.state.sub.is_some();
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new("Mức chống ồn:")
+                            RichText::new(tr!("Mức chống ồn:", "ANC level:"))
                                 .font(font_medium(12.3))
                                 .color(p.text_subtitle),
                         );
-                        for &(label, key, wire_val) in ANC_SUB_MODES {
+                        for &(label_vi, label_en, key, wire_val) in ANC_SUB_MODES {
+                            let label = crate::i18n::pick(label_vi, label_en);
                             let active = self.state.sub.as_deref() == Some(key);
                             if chip_button(ui, label, active, sub_avail).clicked() && !active {
                                 let wanted = key.to_string();
@@ -197,11 +218,12 @@ impl StudioApp {
                     let amb_avail = enabled && self.state.amb.is_some();
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new("Kiểu xuyên âm:")
+                            RichText::new(tr!("Kiểu xuyên âm:", "Transparency type:"))
                                 .font(font_medium(12.3))
                                 .color(p.text_subtitle),
                         );
-                        for &(label, key, wire_val) in AMBIENT_SUB_MODES {
+                        for &(label_vi, label_en, key, wire_val) in AMBIENT_SUB_MODES {
+                            let label = crate::i18n::pick(label_vi, label_en);
                             let active = self.state.amb.as_deref() == Some(key);
                             if chip_button(ui, label, active, amb_avail).clicked() && !active {
                                 let wanted = key.to_string();
@@ -217,7 +239,10 @@ impl StudioApp {
                 Some("normal") => {
                     ui.label(
                         RichText::new(
-                            "Đang ở chế độ Bình thường (tiết kiệm pin tối đa). Chọn Chống ồn hoặc Xuyên âm để tùy chỉnh mức độ chi tiết.",
+                            tr!(
+                                "Đang ở chế độ Bình thường (tiết kiệm pin tối đa). Chọn Chống ồn hoặc Xuyên âm để tùy chỉnh mức độ chi tiết.",
+                                "Normal mode (longest battery life). Choose ANC or Transparency to fine-tune."
+                            ),
                         )
                         .size(11.6)
                         .color(p.text_subtitle),
@@ -226,7 +251,10 @@ impl StudioApp {
                 _ => {
                     ui.label(
                         RichText::new(
-                            "Hỗ trợ 5 chế độ Chống ồn ANC (Mạnh, Cân bằng, Thích ứng môi trường, Thích ứng tai, Giảm gió) và 2 chế độ Xuyên âm.",
+                            tr!(
+                                "Hỗ trợ 5 chế độ Chống ồn ANC (Mạnh, Cân bằng, Thích ứng môi trường, Thích ứng tai, Giảm gió) và 2 chế độ Xuyên âm.",
+                                "Supports 5 ANC modes (Strong, Balanced, Adaptive environment, Adaptive ear fit, Wind reduction) and 2 Transparency modes."
+                            ),
                         )
                         .size(11.6)
                         .color(p.text_muted),
@@ -264,15 +292,18 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new("Chế độ chơi game")
+                                RichText::new(tr!("Chế độ chơi game", "Game mode"))
                                     .font(font_semibold(13.6))
                                     .color(p.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new("Giảm độ trễ âm thanh (<50ms)")
-                                        .size(11.4)
-                                        .color(p.text_subtitle),
+                                    RichText::new(tr!(
+                                        "Giảm độ trễ âm thanh (<50ms)",
+                                        "Low audio latency (<50ms)"
+                                    ))
+                                    .size(11.4)
+                                    .color(p.text_subtitle),
                                 )
                                 .wrap(),
                             );
@@ -306,15 +337,18 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new("Nhận biết đeo tai")
+                                RichText::new(tr!("Nhận biết đeo tai", "Wear detection"))
                                     .font(font_semibold(13.6))
                                     .color(p.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new("Tự dừng/phát khi tháo hoặc đeo tai")
-                                        .size(11.4)
-                                        .color(p.text_subtitle),
+                                    RichText::new(tr!(
+                                        "Tự dừng/phát khi tháo hoặc đeo tai",
+                                        "Auto pause/play when removed or worn"
+                                    ))
+                                    .size(11.4)
+                                    .color(p.text_subtitle),
                                 )
                                 .wrap(),
                             );
@@ -342,10 +376,14 @@ impl StudioApp {
                     ui,
                     42.0,
                     |ui| {
-                        if secondary_button(ui, "Cài đặt âm thanh", true).clicked() {
+                        if secondary_button(ui, tr!("Cài đặt âm thanh", "Sound settings"), true)
+                            .clicked()
+                        {
                             open_sound = true;
                         }
-                        if secondary_button(ui, "Bộ trộn âm lượng", true).clicked() {
+                        if secondary_button(ui, tr!("Bộ trộn âm lượng", "Volume mixer"), true)
+                            .clicked()
+                        {
                             open_mixer = true;
                         }
                     },
@@ -356,14 +394,17 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new("Âm thanh đầu ra Windows")
+                                RichText::new(tr!("Âm thanh đầu ra Windows", "Windows audio output"))
                                     .font(font_semibold(13.6))
                                     .color(p.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(
-                                        "Điều chỉnh trên khay âm lượng Windows hoặc thao tác chạm trên tai nghe.",
+                                        tr!(
+                                            "Điều chỉnh trên khay âm lượng Windows hoặc thao tác chạm trên tai nghe.",
+                                            "Adjust from the Windows volume tray or with earbud touch controls."
+                                        ),
                                     )
                                     .size(11.4)
                                     .color(p.text_subtitle),
@@ -378,17 +419,23 @@ impl StudioApp {
                     ui,
                     42.0,
                     |ui| {
-                        if secondary_button(ui, "Cài đặt", true)
-                            .on_hover_text("Mở Cài đặt âm thanh hệ thống")
+                        if secondary_button(ui, tr!("Cài đặt", "Settings"), true)
+                            .on_hover_text(tr!(
+                                "Mở Cài đặt âm thanh hệ thống",
+                                "Open system sound settings"
+                            ))
                             .clicked()
                         {
                             open_sound = true;
                         }
-                        if primary_button(ui, "Áp dụng", enabled).clicked() {
+                        if primary_button(ui, tr!("Áp dụng", "Apply"), enabled).clicked() {
                             apply_vol = Some(self.volume_value);
                         }
-                        if secondary_button(ui, "Đọc", enabled)
-                            .on_hover_text("Đọc mức âm lượng sink Bluetooth của tai nghe")
+                        if secondary_button(ui, tr!("Đọc", "Read"), enabled)
+                            .on_hover_text(tr!(
+                                "Đọc mức âm lượng sink Bluetooth của tai nghe",
+                                "Read the earbuds' Bluetooth sink volume"
+                            ))
                             .clicked()
                         {
                             read_vol = true;
@@ -409,9 +456,12 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new("Âm lượng PipeWire (Ubuntu)")
-                                    .font(font_semibold(13.6))
-                                    .color(p.text_primary),
+                                RichText::new(tr!(
+                                    "Âm lượng PipeWire (Ubuntu)",
+                                    "PipeWire volume (Ubuntu)"
+                                ))
+                                .font(font_semibold(13.6))
+                                .color(p.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(

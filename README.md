@@ -68,6 +68,7 @@
 - **Hai thiết bị (Multipoint)**: Xem danh sách thiết bị đã ghép trên tai nghe, kết nối/ngắt, mở chế độ ghép thiết bị mới, và tự xử lý phụ thuộc hai chiều với codec LDAC qua hộp thoại xác nhận.
 - **Quản lý Codec & Chế độ Bluetooth**: Bật/tắt `LDAC`, `aptX`, `aptX Adaptive`, `aptX Lossless` và chuyển đổi giữa *Bluetooth thông thường · Google Fast Pair* với *LE Audio*, kèm tự nối lại và đọc lại xác nhận trạng thái.
 - **Thiết lập tai nghe & Âm lượng hệ thống**: Âm lượng giọng thông báo, chọn micro đàm thoại, giới hạn trần âm lượng bảo vệ thính giác (`50–90 dB`), cân bằng Trái/Phải, *Tìm tai nghe* (tự dừng sau 10 giây, nút *Dừng ngay* gửi lệnh dừng không bị nghẽn sau thao tác khác), *Khôi phục cài đặt gốc*, và điều khiển âm lượng sink PipeWire/WirePlumber trên Ubuntu.
+- **Ngôn ngữ giao diện**: Tiếng Việt hoặc English, đổi ngay trong *Ứng dụng › Ngôn ngữ*. Lần chạy đầu tiên theo ngôn ngữ hệ thống (`LANG`/`LC_ALL`/`LC_MESSAGES`; mặc định Tiếng Việt nếu không có) và lựa chọn được lưu trong `settings.json`.
 - **Đa nền tảng & Tiện ích**: Một tệp thực thi duy nhất viết bằng `eframe`/`egui`; giao diện **Sáng / Tối / Hệ thống** (`Alt+T`), nhúng phông tiếng Việt *Be Vietnam Pro*, phím tắt `Alt+1..6`, `F5`, `Enter/Esc`, và nhật ký BLE tự động ẩn địa chỉ MAC khi sao chép hoặc xuất tệp.
 
 ## Tải về và Cài đặt

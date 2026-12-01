@@ -102,7 +102,8 @@ impl StudioApp {
             });
         }
 
-        egui::Window::new("Xác nhận thay đổi")
+        egui::Window::new(tr!("Xác nhận thay đổi", "Confirm change"))
+            .id(egui::Id::new("confirm_change_modal"))
             .order(egui::Order::Foreground)
             .collapsible(false)
             .resizable(false)
@@ -118,10 +119,10 @@ impl StudioApp {
                 ui.add_space(16.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if primary_button(ui, "Tiếp tục", true).clicked() {
+                        if primary_button(ui, tr!("Tiếp tục", "Continue"), true).clicked() {
                             choice = Some(true);
                         }
-                        if secondary_button(ui, "Hủy", true).clicked() {
+                        if secondary_button(ui, tr!("Hủy", "Cancel"), true).clicked() {
                             choice = Some(false);
                         }
                     });

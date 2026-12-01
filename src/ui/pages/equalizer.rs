@@ -10,14 +10,33 @@ use crate::ui::widgets::*;
 use crate::ui::{NoticeTone, PresetCategory, StudioApp};
 use eframe::egui::{self, Color32, CursorIcon, Pos2, RichText, Rounding, Sense, Stroke, Vec2};
 
-const QUICK_PRESETS: &[(&str, &str, &str)] = &[
-    ("Mặc định (0 dB)", "Mặc định", "earfun:0"),
-    ("Bass +2", "Bass +2", "earfun:1"),
-    ("Rock", "Rock", "earfun:5"),
-    ("Pop", "Pop", "earfun:6"),
-    ("Giọng hát", "Giọng hát", "earfun:29"),
-    ("Classical", "Classical", "earfun:9"),
-    ("Fernanda Ấm áp", "Ấm áp", "fernanda:201"),
+/// Quick-pick chips: `((full_vi, full_en), (short_vi, short_en), preset_key)`.
+type QuickPreset = (
+    (&'static str, &'static str),
+    (&'static str, &'static str),
+    &'static str,
+);
+
+const QUICK_PRESETS: &[QuickPreset] = &[
+    (
+        ("Mặc định (0 dB)", "Default (0 dB)"),
+        ("Mặc định", "Default"),
+        "earfun:0",
+    ),
+    (("Bass +2", "Bass +2"), ("Bass +2", "Bass +2"), "earfun:1"),
+    (("Rock", "Rock"), ("Rock", "Rock"), "earfun:5"),
+    (("Pop", "Pop"), ("Pop", "Pop"), "earfun:6"),
+    (("Giọng hát", "Vocal"), ("Giọng hát", "Vocal"), "earfun:29"),
+    (
+        ("Classical", "Classical"),
+        ("Classical", "Classical"),
+        "earfun:9",
+    ),
+    (
+        ("Fernanda Ấm áp", "Fernanda Warm"),
+        ("Ấm áp", "Warm"),
+        "fernanda:201",
+    ),
 ];
 
 impl StudioApp {
@@ -39,25 +58,36 @@ impl StudioApp {
             let is_compact = ui.available_width() < 660.0;
             // Overlap-proof card header with live sync badge + quick reset
             if is_compact {
-                draw_card_header_with_right(ui, "Equalizer 10 dải", None, |ui| {
-                    if primary_button(ui, "Gửi tới tai nghe", enabled)
-                        .on_hover_text("Ghi 10 dải EQ hiện tại xuống tai nghe qua Bluetooth LE")
-                        .clicked()
-                    {
-                        apply_clicked = true;
-                    }
-                    let is_flat = self.eq_levels.iter().all(|&v| v == 0);
-                    if secondary_button(ui, "Đặt lại 0 dB", !is_flat).clicked() {
-                        reset_clicked = true;
-                    }
-                    self.render_eq_sync_badge(ui);
-                });
+                draw_card_header_with_right(
+                    ui,
+                    tr!("Equalizer 10 dải", "10-band equalizer"),
+                    None,
+                    |ui| {
+                        if primary_button(ui, tr!("Gửi tới tai nghe", "Send to earbuds"), enabled)
+                            .on_hover_text(tr!(
+                                "Ghi 10 dải EQ hiện tại xuống tai nghe qua Bluetooth LE",
+                                "Write the current 10-band EQ to the earbuds over Bluetooth LE"
+                            ))
+                            .clicked()
+                        {
+                            apply_clicked = true;
+                        }
+                        let is_flat = self.eq_levels.iter().all(|&v| v == 0);
+                        if secondary_button(ui, tr!("Đặt lại 0 dB", "Reset to 0 dB"), !is_flat)
+                            .clicked()
+                        {
+                            reset_clicked = true;
+                        }
+                        self.render_eq_sync_badge(ui);
+                    },
+                );
                 ui.add_space(-6.0);
                 ui.add(
                     egui::Label::new(
-                        RichText::new(
+                        RichText::new(tr!(
                             "Kéo điểm trên đồ thị hoặc thanh gạt • Nhấp đúp hoặc phím 0 để về 0 dB",
-                        )
+                            "Drag chart points or sliders • Double-click or press 0 for 0 dB"
+                        ))
                         .size(11.5)
                         .color(pal.text_subtitle),
                     )
@@ -67,17 +97,23 @@ impl StudioApp {
             } else {
                 draw_card_header_with_right(
                     ui,
-                    "Bộ cân bằng âm 10 dải (Equalizer)",
-                    Some("Kéo điểm trên đồ thị hoặc thanh gạt • Nhấp đúp hoặc nhấn phím 0 để đưa dải về 0 dB"),
+                    tr!("Bộ cân bằng âm 10 dải (Equalizer)", "10-band equalizer"),
+                    Some(tr!(
+                        "Kéo điểm trên đồ thị hoặc thanh gạt • Nhấp đúp hoặc nhấn phím 0 để đưa dải về 0 dB",
+                        "Drag points on the chart or sliders • Double-click or press 0 to reset a band to 0 dB"
+                    )),
                     |ui| {
-                        if primary_button(ui, "Gửi tới tai nghe", enabled)
-                            .on_hover_text("Ghi 10 dải EQ hiện tại xuống tai nghe qua Bluetooth LE")
+                        if primary_button(ui, tr!("Gửi tới tai nghe", "Send to earbuds"), enabled)
+                            .on_hover_text(tr!(
+                            "Ghi 10 dải EQ hiện tại xuống tai nghe qua Bluetooth LE",
+                            "Write the current 10-band EQ to the earbuds over Bluetooth LE"
+                        ))
                             .clicked()
                         {
                             apply_clicked = true;
                         }
                         let is_flat = self.eq_levels.iter().all(|&v| v == 0);
-                        if secondary_button(ui, "Đặt lại 0 dB", !is_flat).clicked() {
+                        if secondary_button(ui, tr!("Đặt lại 0 dB", "Reset to 0 dB"), !is_flat).clicked() {
                             reset_clicked = true;
                         }
                         self.render_eq_sync_badge(ui);
@@ -97,7 +133,9 @@ impl StudioApp {
                         .preset_options
                         .get(self.selected_preset_idx)
                         .map(|o| o.label.clone())
-                        .unwrap_or_else(|| "Tùy chỉnh (bản nháp)".to_string());
+                        .unwrap_or_else(|| {
+                            tr!("Tùy chỉnh (bản nháp)", "Custom (draft)").to_string()
+                        });
 
                     let combo_w = if is_compact {
                         148.0
@@ -116,7 +154,7 @@ impl StudioApp {
                             styled_text_input(
                                 ui,
                                 &mut self.preset_search,
-                                "Tìm nhanh mẫu EQ…",
+                                tr!("Tìm nhanh mẫu EQ…", "Search EQ presets…"),
                                 210.0,
                             );
                             ui.add_space(4.0);
@@ -144,10 +182,13 @@ impl StudioApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = if is_compact { 4.0 } else { 6.0 };
                         let cats = [
-                            (PresetCategory::All, "Tất cả".to_string()),
+                            (PresetCategory::All, tr!("Tất cả", "All").to_string()),
                             (PresetCategory::EarFun, "EarFun (30)".to_string()),
                             (PresetCategory::Fernanda, "Fernanda (2)".to_string()),
-                            (PresetCategory::Custom, format!("Cá nhân ({})", custom_cnt)),
+                            (
+                                PresetCategory::Custom,
+                                tr!("Cá nhân ({})", "Personal ({})", custom_cnt),
+                            ),
                         ];
                         for (cat, lbl) in cats {
                             if chip_button(ui, &lbl, cur_cat == cat, true).clicked() {
@@ -166,7 +207,7 @@ impl StudioApp {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = if is_compact { 4.0 } else { 5.0 };
                 ui.label(
-                    RichText::new("Chọn nhanh:")
+                    RichText::new(tr!("Chọn nhanh:", "Quick pick:"))
                         .size(11.5)
                         .color(pal.text_muted),
                 );
@@ -175,7 +216,9 @@ impl StudioApp {
                     .get(self.selected_preset_idx)
                     .map(|o| o.key.as_str())
                     .unwrap_or("");
-                for &(full_lbl, short_lbl, pkey) in QUICK_PRESETS {
+                for &((full_vi, full_en), (short_vi, short_en), pkey) in QUICK_PRESETS {
+                    let full_lbl = crate::i18n::pick(full_vi, full_en);
+                    let short_lbl = crate::i18n::pick(short_vi, short_en);
                     let active = cur_key == pkey;
                     let lbl = if is_compact { short_lbl } else { full_lbl };
                     let mut resp = chip_button(ui, lbl, active, true);
@@ -226,7 +269,10 @@ impl StudioApp {
                                 .sense(Sense::click()),
                             );
                             if lbl_resp
-                                .on_hover_text("Nhấp để đưa dải này về 0 dB")
+                                .on_hover_text(tr!(
+                                    "Nhấp để đưa dải này về 0 dB",
+                                    "Click to reset this band to 0 dB"
+                                ))
                                 .clicked()
                                 && self.eq_levels[i] != 0
                             {
@@ -270,10 +316,12 @@ impl StudioApp {
                 ui,
                 32.0,
                 |ui| {
-                    if secondary_button(ui, "Xuất JSON…", true).clicked() {
+                    if secondary_button(ui, tr!("Xuất JSON…", "Export JSON…"), true).clicked()
+                    {
                         export_clicked = true;
                     }
-                    if secondary_button(ui, "Nhập JSON…", true).clicked() {
+                    if secondary_button(ui, tr!("Nhập JSON…", "Import JSON…"), true).clicked()
+                    {
                         import_clicked = true;
                     }
                 },
@@ -283,26 +331,37 @@ impl StudioApp {
                         styled_text_input(
                             ui,
                             &mut self.preset_name_input,
-                            "Tên mẫu cá nhân…",
+                            tr!("Tên mẫu cá nhân…", "Personal preset name…"),
                             155.0,
                         );
                         let has_name = !self.preset_name_input.trim().is_empty();
-                        if secondary_button(ui, "Lưu mẫu", has_name)
-                            .on_hover_text("Lưu đường cong hiện tại thành mẫu EQ cá nhân trên máy")
+                        if secondary_button(ui, tr!("Lưu mẫu", "Save preset"), has_name)
+                            .on_hover_text(tr!(
+                                "Lưu đường cong hiện tại thành mẫu EQ cá nhân trên máy",
+                                "Save the current curve as a personal EQ preset on this computer"
+                            ))
                             .clicked()
                         {
                             save_clicked = true;
                         }
-                        if secondary_button(ui, "Đổi tên", is_custom_selected && has_name)
-                            .on_hover_text(
+                        if secondary_button(
+                            ui,
+                            tr!("Đổi tên", "Rename"),
+                            is_custom_selected && has_name,
+                        )
+                            .on_hover_text(tr!(
                                 "Đổi tên mẫu cá nhân đang chọn sang tên mới trong ô bên trái",
-                            )
+                                "Rename the selected personal preset to the name in the box on the left"
+                            ))
                             .clicked()
                         {
                             rename_clicked = true;
                         }
-                        if secondary_button(ui, "Xóa mẫu", is_custom_selected)
-                            .on_hover_text("Xóa mẫu EQ cá nhân đang chọn khỏi máy")
+                        if secondary_button(ui, tr!("Xóa mẫu", "Delete preset"), is_custom_selected)
+                            .on_hover_text(tr!(
+                                "Xóa mẫu EQ cá nhân đang chọn khỏi máy",
+                                "Delete the selected personal EQ preset from this computer"
+                            ))
                             .clicked()
                         {
                             delete_clicked = true;
@@ -315,7 +374,10 @@ impl StudioApp {
         ui.add_space(6.0);
         ui.label(
             RichText::new(
-                "Lưu ý: Giao thức TW600 hỗ trợ ghi trực tiếp 10 dải EQ xuống DSP tai nghe nhưng không hỗ trợ đọc ngược đường cong từ tai nghe.",
+                tr!(
+                    "Lưu ý: Giao thức TW600 hỗ trợ ghi trực tiếp 10 dải EQ xuống DSP tai nghe nhưng không hỗ trợ đọc ngược đường cong từ tai nghe.",
+                    "Note: The TW600 protocol can write the 10-band EQ to the earbuds' DSP but cannot read the curve back from the earbuds."
+                ),
             )
             .size(11.2)
             .color(pal.text_muted),
@@ -365,11 +427,17 @@ impl StudioApp {
     fn render_eq_sync_badge(&self, ui: &mut egui::Ui) {
         let p = ui_palette(ui);
         if self.eq_sending_levels.is_some() {
-            status_pill(ui, "Đang gửi EQ…", p.info_bg, p.info_border, p.info_text);
+            status_pill(
+                ui,
+                tr!("Đang gửi EQ…", "Sending EQ…"),
+                p.info_bg,
+                p.info_border,
+                p.info_text,
+            );
         } else if self.eq_sent_levels.as_ref() == Some(&self.eq_levels) {
             status_pill(
                 ui,
-                "Đã đồng bộ tai nghe",
+                tr!("Đã đồng bộ tai nghe", "Synced to earbuds"),
                 p.success_bg,
                 p.success_border,
                 p.success_text,
@@ -377,7 +445,7 @@ impl StudioApp {
         } else if self.is_connected() {
             status_pill(
                 ui,
-                "Bản nháp chưa gửi",
+                tr!("Bản nháp chưa gửi", "Draft not sent"),
                 p.warn_bg,
                 p.warn_border,
                 p.warn_text,
@@ -385,7 +453,7 @@ impl StudioApp {
         } else {
             status_pill(
                 ui,
-                "Bản nháp trên máy",
+                tr!("Bản nháp trên máy", "Local draft"),
                 p.card_subtle_bg,
                 p.ctrl_border,
                 p.text_subtitle,
@@ -603,9 +671,11 @@ impl StudioApp {
             if resp.hovered() || resp.dragged() {
                 let freq = Self::format_freq_unit(p::FREQUENCIES[idx]);
                 let gain = p::GAINS[(levels[idx].clamp(-10, 10) + 10) as usize];
-                resp.on_hover_text(format!(
+                resp.on_hover_text(tr!(
                     "{}: {:+.1} dB (Kéo để chỉnh • Nhấp đúp về 0 dB)",
-                    freq, gain
+                    "{}: {:+.1} dB (Drag to adjust • Double-click for 0 dB)",
+                    freq,
+                    gain
                 ));
             }
         }
@@ -632,10 +702,20 @@ impl StudioApp {
             app.settings.data.eq = levels;
             app.save_settings();
             app.refresh_presets(Some(&format!("custom:{}", name)));
-            app.show_notice("Đã lưu mẫu EQ cá nhân trên máy.", false);
+            app.show_notice(
+                tr!(
+                    "Đã lưu mẫu EQ cá nhân trên máy.",
+                    "Personal EQ preset saved on this computer."
+                ),
+                false,
+            );
         };
         if exists {
-            let prompt = format!("Ghi đè mẫu EQ cá nhân “{}”?", prompt_name);
+            let prompt = tr!(
+                "Ghi đè mẫu EQ cá nhân “{}”?",
+                "Overwrite personal EQ preset “{}”?",
+                prompt_name
+            );
             self.ask_confirm(prompt, do_save);
         } else {
             do_save(self);
@@ -651,7 +731,13 @@ impl StudioApp {
         if let Some(custom) = key.strip_prefix("custom:") {
             Some(custom.to_string())
         } else {
-            self.show_notice("Hãy chọn một mẫu trong nhóm Cá nhân trước.", true);
+            self.show_notice(
+                tr!(
+                    "Hãy chọn một mẫu trong nhóm Cá nhân trước.",
+                    "Select a preset in the Personal group first."
+                ),
+                true,
+            );
             None
         }
     }
@@ -668,14 +754,23 @@ impl StudioApp {
             }
         };
         if new_name != old && self.settings.data.presets.contains_key(&new_name) {
-            self.show_notice("Tên mới đã tồn tại. Hãy chọn tên khác.", true);
+            self.show_notice(
+                tr!(
+                    "Tên mới đã tồn tại. Hãy chọn tên khác.",
+                    "That name already exists. Choose another name."
+                ),
+                true,
+            );
             return;
         }
         if let Some(levels) = self.settings.data.presets.remove(&old) {
             self.settings.data.presets.insert(new_name.clone(), levels);
             self.save_settings();
             self.refresh_presets(Some(&format!("custom:{}", new_name)));
-            self.show_notice("Đã đổi tên mẫu EQ cá nhân.", false);
+            self.show_notice(
+                tr!("Đã đổi tên mẫu EQ cá nhân.", "Personal EQ preset renamed."),
+                false,
+            );
         }
     }
 
@@ -683,13 +778,20 @@ impl StudioApp {
         let Some(name) = self.selected_custom_name() else {
             return;
         };
-        let prompt = format!("Xóa mẫu EQ cá nhân “{}” khỏi máy?", name);
+        let prompt = tr!(
+            "Xóa mẫu EQ cá nhân “{}” khỏi máy?",
+            "Delete personal EQ preset “{}” from this computer?",
+            name
+        );
         self.ask_confirm(prompt, move |app| {
             app.settings.data.presets.remove(&name);
             app.save_settings();
             app.refresh_presets(None);
             app.show_notice(
-                "Đã xóa mẫu cá nhân; đường cong đang chỉnh vẫn được giữ.",
+                tr!(
+                    "Đã xóa mẫu cá nhân; đường cong đang chỉnh vẫn được giữ.",
+                    "Personal preset deleted; the current curve is kept."
+                ),
                 false,
             );
         });
@@ -700,7 +802,7 @@ impl StudioApp {
             .preset_options
             .get(self.selected_preset_idx)
             .map(|o| o.label.clone())
-            .unwrap_or_else(|| "Bản chỉnh EQ".to_string());
+            .unwrap_or_else(|| tr!("Bản chỉnh EQ", "EQ preset").to_string());
         let name = if self.preset_name_input.trim().is_empty() {
             fallback_name
         } else {
@@ -714,18 +816,29 @@ impl StudioApp {
             }
         };
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Xuất bản nháp EQ")
+            .set_title(tr!("Xuất bản nháp EQ", "Export EQ draft"))
             .set_file_name("earfun-eq.json")
-            .add_filter("Bản chỉnh EQ (*.json)", &["json"])
+            .add_filter(
+                tr!("Bản chỉnh EQ (*.json)", "EQ preset (*.json)"),
+                &["json"],
+            )
             .save_file()
         {
             match serde_json::to_string_pretty(&doc)
                 .map_err(|e| e.to_string())
                 .and_then(|s| {
-                    settings::write_atomic(&path, format!("{}\n", s).as_bytes())
-                        .map_err(|e| format!("Không ghi được tệp EQ: {}", e))
+                    settings::write_atomic(&path, format!("{}\n", s).as_bytes()).map_err(|e| {
+                        tr!(
+                            "Không ghi được tệp EQ: {}",
+                            "Could not write EQ file: {}",
+                            e
+                        )
+                    })
                 }) {
-                Ok(()) => self.show_notice("Đã xuất mẫu EQ ra tệp JSON.", false),
+                Ok(()) => self.show_notice(
+                    tr!("Đã xuất mẫu EQ ra tệp JSON.", "EQ preset exported to JSON."),
+                    false,
+                ),
                 Err(e) => self.show_notice(e, true),
             }
         }
@@ -733,22 +846,43 @@ impl StudioApp {
 
     pub(crate) fn handle_import_preset(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Nhập bản chỉnh EQ EarFun Studio")
-            .add_filter("Bản chỉnh EQ (*.json)", &["json"])
+            .set_title(tr!(
+                "Nhập bản chỉnh EQ EarFun Studio",
+                "Import EarFun Studio EQ preset"
+            ))
+            .add_filter(
+                tr!("Bản chỉnh EQ (*.json)", "EQ preset (*.json)"),
+                &["json"],
+            )
             .pick_file()
         {
             const MAX_EQ_BYTES: u64 = 65_536;
             match std::fs::metadata(&path) {
                 Ok(meta) if !meta.is_file() => {
-                    self.show_notice("Đường dẫn đã chọn không phải tệp hợp lệ.", true);
+                    self.show_notice(
+                        tr!(
+                            "Đường dẫn đã chọn không phải tệp hợp lệ.",
+                            "The selected path is not a valid file."
+                        ),
+                        true,
+                    );
                     return;
                 }
                 Ok(meta) if meta.len() > MAX_EQ_BYTES => {
-                    self.show_notice("Tệp EQ quá lớn (tối đa 64 KiB).", true);
+                    self.show_notice(
+                        tr!(
+                            "Tệp EQ quá lớn (tối đa 64 KiB).",
+                            "EQ file is too large (max 64 KiB)."
+                        ),
+                        true,
+                    );
                     return;
                 }
                 Err(e) => {
-                    self.show_notice(format!("Không đọc được tệp EQ: {}", e), true);
+                    self.show_notice(
+                        tr!("Không đọc được tệp EQ: {}", "Could not read EQ file: {}", e),
+                        true,
+                    );
                     return;
                 }
                 _ => {}
@@ -762,11 +896,19 @@ impl StudioApp {
             match read_res {
                 Ok(bytes) => {
                     if bytes.len() as u64 > MAX_EQ_BYTES {
-                        self.show_notice("Tệp EQ quá lớn (tối đa 64 KiB).", true);
+                        self.show_notice(
+                            tr!(
+                                "Tệp EQ quá lớn (tối đa 64 KiB).",
+                                "EQ file is too large (max 64 KiB)."
+                            ),
+                            true,
+                        );
                         return;
                     }
                     let res = serde_json::from_slice::<serde_json::Value>(&bytes)
-                        .map_err(|_| "Tệp JSON không đúng cú pháp.".to_string())
+                        .map_err(|_| {
+                            tr!("Tệp JSON không đúng cú pháp.", "Invalid JSON syntax.").to_string()
+                        })
                         .and_then(|v| presets::decode_value(&v));
                     match res {
                         Ok((name, levels)) => {
@@ -774,14 +916,20 @@ impl StudioApp {
                             self.persist_draft_eq();
                             self.preset_name_input = name;
                             self.set_notice(
-                                "Đã nạp tệp vào bản nháp. Bấm Lưu mẫu hoặc Gửi tới tai nghe để áp dụng.",
+                                tr!(
+                                    "Đã nạp tệp vào bản nháp. Bấm Lưu mẫu hoặc Gửi tới tai nghe để áp dụng.",
+                                    "File loaded into the draft. Click Save preset or Send to earbuds to apply."
+                                ),
                                 NoticeTone::Success,
                             );
                         }
                         Err(e) => self.show_notice(e, true),
                     }
                 }
-                Err(e) => self.show_notice(format!("Không đọc được tệp EQ: {}", e), true),
+                Err(e) => self.show_notice(
+                    tr!("Không đọc được tệp EQ: {}", "Could not read EQ file: {}", e),
+                    true,
+                ),
             }
         }
     }

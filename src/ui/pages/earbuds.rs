@@ -11,27 +11,30 @@ use eframe::egui::{self, RichText, Sense, Vec2};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-const PROMPT_CHIPS: &[(&str, u8, u8)] = &[
-    ("Tắt", 0, 4),
-    ("25%", 25, 3),
-    ("50%", 50, 2),
-    ("75%", 75, 1),
-    ("100%", 100, 0),
+/// `(label_vi, label_en, percent, wire_index)`.
+const PROMPT_CHIPS: &[(&str, &str, u8, u8)] = &[
+    ("Tắt", "Off", 0, 4),
+    ("25%", "25%", 25, 3),
+    ("50%", "50%", 50, 2),
+    ("75%", "75%", 75, 1),
+    ("100%", "100%", 100, 0),
 ];
 
-const MIC_CHIPS: &[(&str, &str, u8)] = &[
-    ("Tự động", "AUTO", 0),
-    ("Tai trái", "L", 1),
-    ("Tai phải", "R", 2),
+/// `(label_vi, label_en, state_key, wire_index)`.
+const MIC_CHIPS: &[(&str, &str, &str, u8)] = &[
+    ("Tự động", "Auto", "AUTO", 0),
+    ("Tai trái", "Left", "L", 1),
+    ("Tai phải", "Right", "R", 2),
 ];
 
-const HEARING_LIMIT_OPTS: &[(&str, u8)] = &[
-    ("Tắt giới hạn", 0),
-    ("Tối đa 90 dB", 1),
-    ("Tối đa 80 dB", 2),
-    ("Tối đa 70 dB", 3),
-    ("Tối đa 60 dB", 4),
-    ("Tối đa 50 dB", 5),
+/// `(label_vi, label_en, wire_code)`.
+const HEARING_LIMIT_OPTS: &[(&str, &str, u8)] = &[
+    ("Tắt giới hạn", "No limit", 0),
+    ("Tối đa 90 dB", "Max 90 dB", 1),
+    ("Tối đa 80 dB", "Max 80 dB", 2),
+    ("Tối đa 70 dB", "Max 70 dB", 3),
+    ("Tối đa 60 dB", "Max 60 dB", 4),
+    ("Tối đa 50 dB", "Max 50 dB", 5),
 ];
 
 impl StudioApp {
@@ -48,7 +51,8 @@ impl StudioApp {
         let mut stop_find_req = false;
         let mut reset_req = false;
 
-        draw_card(ui, Some("Âm thanh & Cuộc gọi"), None, |ui| {
+        let audio_title = tr!("Âm thanh & Cuộc gọi", "Audio & Calls");
+        draw_card(ui, Some(audio_title), None, |ui| {
             // 1. Âm lượng thông báo (1-click chips)
             let prompt_avail = enabled && self.state.prompt.is_some();
             let cur_prompt = self.state.prompt;
@@ -57,7 +61,8 @@ impl StudioApp {
                 34.0,
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
-                    for &(lbl, pct, wire_idx) in PROMPT_CHIPS.iter().rev() {
+                    for &(lbl_vi, lbl_en, pct, wire_idx) in PROMPT_CHIPS.iter().rev() {
+                        let lbl = crate::i18n::pick(lbl_vi, lbl_en);
                         let active = cur_prompt == Some(pct);
                         if chip_button(ui, lbl, active, prompt_avail).clicked() && !active {
                             prompt_req = Some((wire_idx, pct));
@@ -66,7 +71,7 @@ impl StudioApp {
                 },
                 |ui| {
                     ui.label(
-                        RichText::new("Âm lượng giọng thông báo")
+                        RichText::new(tr!("Âm lượng giọng thông báo", "Voice prompt volume"))
                             .font(font_medium(13.2))
                             .color(pal.text_primary),
                     );
@@ -83,7 +88,8 @@ impl StudioApp {
                 34.0,
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
-                    for &(lbl, key, wire_idx) in MIC_CHIPS.iter().rev() {
+                    for &(lbl_vi, lbl_en, key, wire_idx) in MIC_CHIPS.iter().rev() {
+                        let lbl = crate::i18n::pick(lbl_vi, lbl_en);
                         let active = cur_mic.as_deref() == Some(key);
                         if chip_button(ui, lbl, active, mic_avail).clicked() && !active {
                             mic_req = Some((wire_idx, key.to_string()));
@@ -92,7 +98,7 @@ impl StudioApp {
                 },
                 |ui| {
                     ui.label(
-                        RichText::new("Micro đàm thoại")
+                        RichText::new(tr!("Micro đàm thoại", "Call microphone"))
                             .font(font_medium(13.2))
                             .color(pal.text_primary),
                     );
@@ -105,8 +111,8 @@ impl StudioApp {
             let hl_avail = enabled && self.state.hearing_limit.is_some();
             let cur_hl = self.state.hearing_limit;
             let hl_label = cur_hl
-                .and_then(|v| HEARING_LIMIT_OPTS.iter().find(|(_, code)| *code == v))
-                .map(|(lbl, _)| *lbl)
+                .and_then(|v| HEARING_LIMIT_OPTS.iter().find(|(_, _, code)| *code == v))
+                .map(|&(vi, en, _)| crate::i18n::pick(vi, en))
                 .unwrap_or("—");
 
             setting_row(
@@ -121,7 +127,8 @@ impl StudioApp {
                                 RichText::new(hl_label).size(12.3).color(pal.text_primary),
                             )
                             .show_ui(ui, |ui| {
-                                for &(lbl, code) in HEARING_LIMIT_OPTS {
+                                for &(lbl_vi, lbl_en, code) in HEARING_LIMIT_OPTS {
+                                    let lbl = crate::i18n::pick(lbl_vi, lbl_en);
                                     ui.selectable_value(&mut selected, code, lbl);
                                 }
                             });
@@ -136,15 +143,21 @@ impl StudioApp {
                         ui.set_max_width(rem);
                         ui.spacing_mut().item_spacing.y = 1.5;
                         ui.label(
-                            RichText::new("Giới hạn âm lượng bảo vệ tai")
-                                .font(font_medium(13.2))
-                                .color(pal.text_primary),
+                            RichText::new(tr!(
+                                "Giới hạn âm lượng bảo vệ tai",
+                                "Hearing protection limit"
+                            ))
+                            .font(font_medium(13.2))
+                            .color(pal.text_primary),
                         );
                         ui.add(
                             egui::Label::new(
-                                RichText::new("Giới hạn trần âm lượng đầu ra tối đa trên tai nghe")
-                                    .size(11.2)
-                                    .color(pal.text_subtitle),
+                                RichText::new(tr!(
+                                    "Giới hạn trần âm lượng đầu ra tối đa trên tai nghe",
+                                    "Caps the maximum output volume on the earbuds"
+                                ))
+                                .size(11.2)
+                                .color(pal.text_subtitle),
                             )
                             .wrap(),
                         );
@@ -158,11 +171,15 @@ impl StudioApp {
             let bal_avail = enabled && self.state.balance.is_some();
             let clamped_bal = self.draft_balance.min(100);
             let bal_desc = if clamped_bal == 50 {
-                "Cân bằng ở giữa (50 • Nhấp đúp thanh kéo để đưa về giữa)".to_string()
+                tr!(
+                    "Cân bằng ở giữa (50 • Nhấp đúp thanh kéo để đưa về giữa)",
+                    "Centered (50) • Double-click to recenter"
+                )
+                .to_string()
             } else if clamped_bal < 50 {
-                format!("Nghiêng trái +{}%", 50 - clamped_bal)
+                tr!("Nghiêng trái +{}%", "Left +{}%", 50 - clamped_bal)
             } else {
-                format!("Nghiêng phải +{}%", clamped_bal - 50)
+                tr!("Nghiêng phải +{}%", "Right +{}%", clamped_bal - 50)
             };
 
             setting_row(
@@ -170,12 +187,12 @@ impl StudioApp {
                 40.0,
                 |ui| {
                     let can_apply = bal_avail && Some(self.draft_balance) != self.state.balance;
-                    if action_button(ui, "Áp dụng", can_apply).clicked() {
+                    if action_button(ui, tr!("Áp dụng", "Apply"), can_apply).clicked() {
                         bal_req = Some(self.draft_balance);
                     }
                     if self.draft_balance != 50
-                        && secondary_button(ui, "Giữa", bal_avail)
-                            .on_hover_text("Đưa về vị trí cân bằng 50")
+                        && secondary_button(ui, tr!("Giữa", "Center"), bal_avail)
+                            .on_hover_text(tr!("Đưa về vị trí cân bằng 50", "Reset balance to 50"))
                             .clicked()
                     {
                         self.draft_balance = 50;
@@ -193,9 +210,12 @@ impl StudioApp {
                         ui.set_max_width(rem);
                         ui.spacing_mut().item_spacing.y = 1.5;
                         ui.label(
-                            RichText::new("Cân bằng âm lượng Trái / Phải")
-                                .font(font_medium(13.2))
-                                .color(pal.text_primary),
+                            RichText::new(tr!(
+                                "Cân bằng âm lượng Trái / Phải",
+                                "Left / Right balance"
+                            ))
+                            .font(font_medium(13.2))
+                            .color(pal.text_primary),
                         );
                         ui.add(
                             egui::Label::new(
@@ -212,10 +232,10 @@ impl StudioApp {
             // 5. Gói giọng thông báo
             let lang_text = match self.state.voice_language.as_deref() {
                 Some("EN") => "English",
-                Some("ZH") => "Tiếng Trung",
+                Some("ZH") => tr!("Tiếng Trung", "Chinese"),
                 Some("DE") => "Deutsch",
-                Some("JA") => "Tiếng Nhật",
-                _ => "Mặc định (EarFun)",
+                Some("JA") => tr!("Tiếng Nhật", "Japanese"),
+                _ => tr!("Mặc định (EarFun)", "Default (EarFun)"),
             };
             setting_row(
                 ui,
@@ -229,14 +249,17 @@ impl StudioApp {
                         ui.set_max_width(rem);
                         ui.spacing_mut().item_spacing.y = 1.5;
                         ui.label(
-                            RichText::new("Ngôn ngữ giọng thông báo")
+                            RichText::new(tr!("Ngôn ngữ giọng thông báo", "Voice prompt language"))
                                 .font(font_medium(13.2))
                                 .color(pal.text_primary),
                         );
                         ui.add(
                             egui::Label::new(
                                 RichText::new(
-                                    "Cài đặt gói giọng OTA mới thực hiện qua ứng dụng EarFun Audio trên di động",
+                                    tr!(
+                                        "Cài đặt gói giọng OTA mới thực hiện qua ứng dụng EarFun Audio trên di động",
+                                        "New OTA voice packs are installed via the EarFun Audio mobile app"
+                                    ),
                                 )
                                 .size(11.2)
                                 .color(pal.text_subtitle),
@@ -253,8 +276,11 @@ impl StudioApp {
         // Bluetooth Mode & Codecs Card (overlap-proof at 860px!)
         draw_card(
             ui,
-            Some("Kết nối Bluetooth & Codec"),
-            Some("Thay đổi chế độ Bluetooth hoặc codec sẽ tự khởi động lại tai nghe và xác nhận lại."),
+            Some(tr!("Kết nối Bluetooth & Codec", "Bluetooth & codecs")),
+            Some(tr!(
+                "Thay đổi chế độ Bluetooth hoặc codec sẽ tự khởi động lại tai nghe và xác nhận lại.",
+                "Changing Bluetooth mode or codecs restarts the earbuds and re-checks the state."
+            )),
             |ui| {
                 let le_avail = enabled && self.state.le_audio.is_some();
                 let is_le = self.state.le_audio == Some(true);
@@ -268,7 +294,12 @@ impl StudioApp {
                         if chip_button(ui, "LE Audio", is_le, le_avail).clicked() && !is_le {
                             trigger_le_audio = Some(true);
                         }
-                        if chip_button(ui, "Thông thường · Fast Pair", is_std, le_avail).clicked()
+                        if chip_button(
+                            ui,
+                            tr!("Thông thường · Fast Pair", "Standard · Fast Pair"),
+                            is_std,
+                            le_avail,
+                        ).clicked()
                             && !is_std
                         {
                             trigger_le_audio = Some(false);
@@ -280,14 +311,17 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 1.5;
                             ui.label(
-                                RichText::new("Chế độ kết nối Bluetooth")
+                                RichText::new(tr!("Chế độ kết nối Bluetooth", "Bluetooth connection mode"))
                                     .font(font_medium(13.2))
                                     .color(pal.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(
-                                        "LE Audio (LC3) hoặc Bluetooth thông thường kèm Google Fast Pair",
+                                        tr!(
+                                            "LE Audio (LC3) hoặc Bluetooth thông thường kèm Google Fast Pair",
+                                            "LE Audio (LC3) or standard Bluetooth with Google Fast Pair"
+                                        ),
                                     )
                                     .size(11.2)
                                     .color(pal.text_subtitle),
@@ -307,25 +341,37 @@ impl StudioApp {
                     (
                         "ldac",
                         "LDAC",
-                        "Truyền tải Hi-Res tối đa 990 kbps • Tự động tắt Đa điểm khi bật",
+                        tr!(
+                            "Truyền tải Hi-Res tối đa 990 kbps • Tự động tắt Đa điểm khi bật",
+                            "Hi-Res up to 990 kbps • Turns off multipoint when enabled"
+                        ),
                         "LDAC",
                     ),
                     (
                         "aptx",
                         "Qualcomm aptX",
-                        "Âm thanh độ nét cao cổ điển trên thiết bị hỗ trợ aptX",
+                        tr!(
+                            "Âm thanh độ nét cao cổ điển trên thiết bị hỗ trợ aptX",
+                            "Classic high-definition audio on aptX devices"
+                        ),
                         "aptX",
                     ),
                     (
                         "adaptive",
                         "aptX Adaptive",
-                        "Tự động tối ưu giữa chất lượng âm thanh và độ ổn định sóng",
+                        tr!(
+                            "Tự động tối ưu giữa chất lượng âm thanh và độ ổn định sóng",
+                            "Balances audio quality and link stability automatically"
+                        ),
                         "aptX Adaptive",
                     ),
                     (
                         "lossless",
                         "aptX Lossless",
-                        "Truyền tải không suy hao chuẩn CD 16-bit/44.1kHz",
+                        tr!(
+                            "Truyền tải không suy hao chuẩn CD 16-bit/44.1kHz",
+                            "Lossless CD-quality 16-bit/44.1kHz streaming"
+                        ),
                         "aptX Lossless",
                     ),
                 ] {
@@ -355,7 +401,7 @@ impl StudioApp {
                                     if is_streaming {
                                         status_pill(
                                             ui,
-                                            "Đang phát",
+                                            tr!("Đang phát", "Playing"),
                                             pal.success_bg,
                                             pal.success_border,
                                             pal.success_text,
@@ -389,8 +435,11 @@ impl StudioApp {
         ui.columns(2, |cols| {
             draw_card(
                 &mut cols[0],
-                Some("Tìm tai nghe"),
-                Some("Tháo tai nghe khỏi tai trước khi phát. Âm báo tự ngắt sau 10 giây."),
+                Some(tr!("Tìm tai nghe", "Find earbuds")),
+                Some(tr!(
+                    "Tháo tai nghe khỏi tai trước khi phát. Âm báo tự ngắt sau 10 giây.",
+                    "Remove the earbuds before playing. The tone stops after 10 seconds."
+                )),
                 |ui| {
                     ui.set_min_height(bottom_card_min_h);
                     let remaining_secs = self.find_until.and_then(|until| {
@@ -406,18 +455,26 @@ impl StudioApp {
                     }
 
                     ui.horizontal_wrapped(|ui| {
-                        if secondary_button(ui, "Phát tai trái", enabled).clicked() {
+                        if secondary_button(ui, tr!("Phát tai trái", "Play left"), enabled)
+                            .clicked()
+                        {
                             find_req = Some(1);
                         }
-                        if secondary_button(ui, "Phát tai phải", enabled).clicked() {
+                        if secondary_button(ui, tr!("Phát tai phải", "Play right"), enabled)
+                            .clicked()
+                        {
                             find_req = Some(2);
                         }
                         if remaining_secs.is_some() {
-                            if danger_button(ui, "Dừng ngay", self.is_connected()).clicked() {
+                            if danger_button(ui, tr!("Dừng ngay", "Stop now"), self.is_connected())
+                                .clicked()
+                            {
                                 self.find_until = None;
                                 stop_find_req = true;
                             }
-                        } else if secondary_button(ui, "Dừng tìm", enabled).clicked() {
+                        } else if secondary_button(ui, tr!("Dừng tìm", "Stop finding"), enabled)
+                            .clicked()
+                        {
                             stop_find_req = true;
                         }
                     });
@@ -433,8 +490,9 @@ impl StudioApp {
                                 pal.accent_strong,
                             );
                             ui.label(
-                                RichText::new(format!(
+                                RichText::new(tr!(
                                     "Đang phát tiếng tìm • Tự dừng sau {:.0} giây…",
+                                    "Playing find tone • Stops in {:.0} s…",
                                     rem.ceil()
                                 ))
                                 .font(font_medium(11.5))
@@ -454,11 +512,16 @@ impl StudioApp {
 
             draw_card(
                 &mut cols[1],
-                Some("Cài đặt nâng cao"),
-                Some("Xóa toàn bộ thiết lập cá nhân và danh sách thiết bị đã ghép trên tai nghe."),
+                Some(tr!("Cài đặt nâng cao", "Advanced settings")),
+                Some(tr!(
+                    "Xóa toàn bộ thiết lập cá nhân và danh sách thiết bị đã ghép trên tai nghe.",
+                    "Erases all personal settings and paired devices on the earbuds."
+                )),
                 |ui| {
                     ui.set_min_height(bottom_card_min_h);
-                    if danger_button(ui, "Khôi phục cài đặt gốc…", enabled).clicked() {
+                    if danger_button(ui, tr!("Khôi phục cài đặt gốc…", "Factory reset…"), enabled)
+                        .clicked()
+                    {
                         reset_req = true;
                     }
                 },
@@ -511,7 +574,10 @@ impl StudioApp {
         }
         if let Some(mask) = find_req {
             self.ask_confirm(
-                "Hãy đảm bảo bạn ĐÃ THÁO tai nghe ra khỏi tai để bảo vệ thính giác. Bắt đầu phát âm tìm trong 10 giây?",
+                tr!(
+                    "Hãy đảm bảo bạn ĐÃ THÁO tai nghe ra khỏi tai để bảo vệ thính giác. Bắt đầu phát âm tìm trong 10 giây?",
+                    "Make sure you have REMOVED the earbuds from your ears to protect your hearing. Play the find tone for 10 seconds?"
+                ),
                 move |app| {
                     let core = app.backend.core.clone();
                     app.backend
@@ -521,7 +587,10 @@ impl StudioApp {
         }
         if reset_req {
             self.ask_confirm(
-                "Khôi phục cài đặt gốc sẽ xóa mọi thiết lập và kết nối đã ghép trên tai nghe. Bạn sẽ cần ghép đôi lại Bluetooth. Tiếp tục?",
+                tr!(
+                    "Khôi phục cài đặt gốc sẽ xóa mọi thiết lập và kết nối đã ghép trên tai nghe. Bạn sẽ cần ghép đôi lại Bluetooth. Tiếp tục?",
+                    "Factory reset erases all settings and paired devices on the earbuds. You will need to pair Bluetooth again. Continue?"
+                ),
                 |app| {
                     let core = app.backend.core.clone();
                     app.backend

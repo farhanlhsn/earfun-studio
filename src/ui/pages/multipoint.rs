@@ -17,8 +17,11 @@ impl StudioApp {
 
         draw_card(
             ui,
-            Some("Kết nối đa điểm (Multipoint)"),
-            Some("Giữ kết nối đồng thời và tự động chuyển âm thanh giữa tối đa 2 thiết bị."),
+            Some(tr!("Kết nối đa điểm (Multipoint)", "Multipoint")),
+            Some(tr!(
+                "Giữ kết nối đồng thời và tự động chuyển âm thanh giữa tối đa 2 thiết bị.",
+                "Stay connected to up to 2 devices and switch audio between them automatically."
+            )),
             |ui| {
                 let mut dual_on = self.state.dual.unwrap_or(false);
                 let avail = enabled && self.state.dual.is_some();
@@ -37,15 +40,19 @@ impl StudioApp {
                             ui.set_max_width(rem);
                             ui.spacing_mut().item_spacing.y = 2.0;
                             ui.label(
-                                RichText::new("Cho phép kết nối hai thiết bị cùng lúc")
+                                RichText::new(tr!(
+                                    "Cho phép kết nối hai thiết bị cùng lúc",
+                                    "Allow two devices at the same time"
+                                ))
                                     .font(font_semibold(13.6))
                                     .color(pal.text_primary),
                             );
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(
+                                    RichText::new(tr!(
                                         "Ví dụ: vừa kết nối máy tính vừa nhận cuộc gọi trên điện thoại",
-                                    )
+                                        "E.g. stay on your computer while taking calls on your phone"
+                                    ))
                                     .size(11.4)
                                     .color(pal.text_subtitle),
                                 )
@@ -72,9 +79,10 @@ impl StudioApp {
                                 draw_vector_icon(ui.painter(), ir, IconKind::Alert, pal.warn_text);
                                 ui.add(
                                     egui::Label::new(
-                                        RichText::new(
+                                        RichText::new(tr!(
                                             "Codec LDAC đang bật. Khi bạn bật Đa điểm, ứng dụng sẽ hỏi xác nhận để tự động tắt LDAC trước.",
-                                        )
+                                            "LDAC is on. When you turn on multipoint, the app will ask to turn off LDAC first."
+                                        ))
                                         .size(11.5)
                                         .color(pal.warn_text),
                                     )
@@ -89,13 +97,16 @@ impl StudioApp {
                 ui.add_space(4.0);
 
                 ui.horizontal_wrapped(|ui| {
-                    if secondary_button(ui, "Làm mới danh sách", enabled).clicked() {
+                    if secondary_button(ui, tr!("Làm mới danh sách", "Refresh list"), enabled)
+                        .clicked()
+                    {
                         refresh_list = true;
                     }
-                    if primary_button(ui, "Mở ghép thiết bị mới", enabled)
-                        .on_hover_text(
+                    if primary_button(ui, tr!("Mở ghép thiết bị mới", "Pair new device"), enabled)
+                        .on_hover_text(tr!(
                             "Đưa tai nghe vào chế độ ghép đôi để kết nối thêm thiết bị thứ hai",
-                        )
+                            "Put the earbuds in pairing mode to add a second device"
+                        ))
                         .clicked()
                     {
                         pair_new = true;
@@ -111,13 +122,19 @@ impl StudioApp {
             let active_cnt = self.phones.iter().filter(|p| p.connected).count();
             draw_card_header_with_right(
                 ui,
-                "Thiết bị đã ghép trên tai nghe",
-                Some("Danh sách đọc trực tiếp từ bộ nhớ của EarFun Air Pro 4."),
+                tr!(
+                    "Thiết bị đã ghép trên tai nghe",
+                    "Devices paired to the earbuds"
+                ),
+                Some(tr!(
+                    "Danh sách đọc trực tiếp từ bộ nhớ của EarFun Air Pro 4.",
+                    "List read directly from the EarFun Air Pro 4 memory."
+                )),
                 |ui| {
                     if !self.phones.is_empty() {
                         status_pill(
                             ui,
-                            &format!("{}/2 đang kết nối", active_cnt),
+                            &tr!("{}/2 đang kết nối", "{}/2 connected", active_cnt),
                             pal.info_bg,
                             pal.info_border,
                             pal.info_text,
@@ -136,9 +153,15 @@ impl StudioApp {
                         ui.set_width(ui.available_width());
                         ui.vertical_centered(|ui| {
                             let hint = if self.is_connected() {
-                                "Chưa nhận được danh sách thiết bị. Bấm “Làm mới danh sách” ở trên."
+                                tr!(
+                                    "Chưa nhận được danh sách thiết bị. Bấm “Làm mới danh sách” ở trên.",
+                                    "No device list received yet. Click “Refresh list” above."
+                                )
                             } else {
-                                "Kết nối tai nghe để xem và quản lý các thiết bị đã ghép."
+                                tr!(
+                                    "Kết nối tai nghe để xem và quản lý các thiết bị đã ghép.",
+                                    "Connect the earbuds to view and manage paired devices."
+                                )
                             };
                             ui.label(RichText::new(hint).size(12.2).color(pal.text_subtitle));
                         });
@@ -149,16 +172,16 @@ impl StudioApp {
                         draw_row_divider(ui);
                     }
                     let name = if phone.name.is_empty() {
-                        "Thiết bị Bluetooth"
+                        tr!("Thiết bị Bluetooth", "Bluetooth device")
                     } else {
                         &phone.name
                     };
                     let mac_fmt = Self::format_mac_tail(&phone.mac);
                     let cmd = if phone.connected { 42u8 } else { 41u8 };
                     let btn_label = if phone.connected {
-                        "Ngắt kết nối"
+                        tr!("Ngắt kết nối", "Disconnect")
                     } else {
-                        "Kết nối"
+                        tr!("Kết nối", "Connect")
                     };
 
                     setting_row(
@@ -171,7 +194,7 @@ impl StudioApp {
                             if phone.connected {
                                 status_pill(
                                     ui,
-                                    "Đang kết nối",
+                                    tr!("Đang kết nối", "Connected"),
                                     pal.success_bg,
                                     pal.success_border,
                                     pal.success_text,
@@ -179,7 +202,7 @@ impl StudioApp {
                             } else {
                                 status_pill(
                                     ui,
-                                    "Đã lưu",
+                                    tr!("Đã lưu", "Saved"),
                                     pal.card_subtle_bg,
                                     pal.ctrl_border,
                                     pal.text_subtitle,
@@ -234,7 +257,10 @@ impl StudioApp {
         }
         if pair_new {
             self.ask_confirm(
-                "Đưa tai nghe vào chế độ ghép đôi Bluetooth mới? Tiếp tục?",
+                tr!(
+                    "Đưa tai nghe vào chế độ ghép đôi Bluetooth mới? Tiếp tục?",
+                    "Put the earbuds into Bluetooth pairing mode? Continue?"
+                ),
                 |app| {
                     let core = app.backend.core.clone();
                     app.backend
@@ -244,7 +270,10 @@ impl StudioApp {
         }
         if let Some((cmd, num)) = phone_cmd {
             self.ask_confirm(
-                "Thay đổi kết nối thiết bị này có thể tạm ngắt âm thanh hiện tại. Tiếp tục?",
+                tr!(
+                    "Thay đổi kết nối thiết bị này có thể tạm ngắt âm thanh hiện tại. Tiếp tục?",
+                    "Changing this device's connection may briefly interrupt audio. Continue?"
+                ),
                 move |app| {
                     let core = app.backend.core.clone();
                     app.backend

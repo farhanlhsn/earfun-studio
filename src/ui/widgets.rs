@@ -149,7 +149,10 @@ pub fn toggle_switch(ui: &mut egui::Ui, id_salt: &str, on: &mut bool, enabled: b
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     if !enabled {
-        response = response.on_hover_text("Kết nối tai nghe để thay đổi thiết lập này");
+        response = response.on_hover_text(tr!(
+            "Kết nối tai nghe để thay đổi thiết lập này",
+            "Connect the earbuds to change this setting"
+        ));
     }
 
     let anim_t = ui.ctx().animate_bool_responsive(id, *on);

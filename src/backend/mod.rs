@@ -55,17 +55,30 @@ pub enum ConnectionPhase {
 impl ConnectionPhase {
     pub fn short_label(&self) -> String {
         match self {
-            ConnectionPhase::Disconnected => "Chưa kết nối".to_string(),
-            ConnectionPhase::PairedIdle => "Đã ghép đôi · Chờ kết nối".to_string(),
-            ConnectionPhase::Scanning => "Đang quét BLE…".to_string(),
-            ConnectionPhase::OpeningBle => "Đang mở kênh BLE…".to_string(),
-            ConnectionPhase::ResolvingGatt => "Đang mở dịch vụ GATT…".to_string(),
-            ConnectionPhase::InitializingProtocol => "Đang xác thực TW600…".to_string(),
-            ConnectionPhase::Ready => "Sẵn sàng điều khiển".to_string(),
+            ConnectionPhase::Disconnected => tr!("Chưa kết nối", "Not connected").to_string(),
+            ConnectionPhase::PairedIdle => {
+                tr!("Đã ghép đôi · Chờ kết nối", "Paired · Ready to connect").to_string()
+            }
+            ConnectionPhase::Scanning => tr!("Đang quét BLE…", "Scanning BLE…").to_string(),
+            ConnectionPhase::OpeningBle => {
+                tr!("Đang mở kênh BLE…", "Opening BLE channel…").to_string()
+            }
+            ConnectionPhase::ResolvingGatt => {
+                tr!("Đang mở dịch vụ GATT…", "Opening GATT service…").to_string()
+            }
+            ConnectionPhase::InitializingProtocol => {
+                tr!("Đang xác thực TW600…", "Verifying TW600…").to_string()
+            }
+            ConnectionPhase::Ready => tr!("Sẵn sàng điều khiển", "Ready to control").to_string(),
             ConnectionPhase::Reconnecting {
                 attempt,
                 max_attempts,
-            } => format!("Đang nối lại ({}/{})…", attempt, max_attempts),
+            } => tr!(
+                "Đang nối lại ({}/{})…",
+                "Reconnecting ({}/{})…",
+                attempt,
+                max_attempts
+            ),
         }
     }
 }
@@ -321,7 +334,7 @@ impl BackendHandle {
                     parsed = (frac * 100.0).round().clamp(0.0, 100.0) as u8;
                 }
             }
-            let label = format!("{}% • Đầu ra EarFun", parsed);
+            let label = tr!("{}% • Đầu ra EarFun", "{}% • EarFun output", parsed);
             core.emit_event(BackendEvent::Volume {
                 percent: parsed,
                 label,

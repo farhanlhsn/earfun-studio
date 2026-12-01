@@ -282,7 +282,7 @@ fn test_font_glyph_coverage_has_zero_tofu_characters() {
     let face = ttf_parser::Face::parse(REGULAR_TTF, 0).expect("Valid BeVietnamPro-Regular TTF");
 
     fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-        for entry in std::fs::read_dir(dir).expect("read src/ui dir") {
+        for entry in std::fs::read_dir(dir).expect("read src dir") {
             let entry = entry.expect("dir entry");
             let path = entry.path();
             if path.is_dir() {
@@ -293,9 +293,11 @@ fn test_font_glyph_coverage_has_zero_tofu_characters() {
         }
     }
 
-    let ui_dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/ui"));
+    // All of `src/`: backend notices, errors and workflow texts are displayed in the UI too,
+    // in both Vietnamese and English.
+    let src_dir = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
     let mut files = Vec::new();
-    collect_rs_files(ui_dir, &mut files);
+    collect_rs_files(src_dir, &mut files);
     assert!(!files.is_empty());
 
     let mut checked_non_ascii = 0usize;
@@ -553,4 +555,106 @@ fn test_toggle_switch_supports_keyboard_space_and_enter() {
     );
     assert!(changed);
     assert!(!state);
+}
+
+/// Render every page in English (thread-local language) at the minimum and default window
+/// sizes in both themes, and keep the four summary cards on one row without overflow.
+#[test]
+fn test_english_ui_renders_all_pages_and_summary_fits() {
+    use crate::i18n::{self, Language};
+    use crate::settings::ThemeMode;
+
+    i18n::set(Language::En);
+    let ctx = egui::Context::default();
+    configure_fonts(&ctx);
+    configure_style(&ctx);
+    let mut app = StudioApp::new(None, true, false);
+    app.set_language(Language::En);
+    assert_eq!(app.settings.data.language, Some(Language::En));
+    assert!(
+        app.preset_options[0].label.is_ascii(),
+        "Draft preset label should be English: {}",
+        app.preset_options[0].label
+    );
+
+    app.connection = ConnectionStatus::Connected;
+    app.phase = crate::backend::ConnectionPhase::Ready;
+    app.state.version = Some("TW600-3091_20250919_v0.4.1".to_string());
+    app.state.bat_l = Some(92);
+    app.state.bat_r = Some(18);
+    app.state.bat_box = Some(64);
+    app.state.codec = Some("LDAC".to_string());
+    app.state.noise = Some("adaptive".to_string());
+    app.state.sub = Some("ADAPTIVE".to_string());
+    app.state.amb = Some("TOTAL".to_string());
+    app.state.dual = Some(true);
+    app.state.ldac = Some(false);
+    app.find_until = Some(Instant::now() + Duration::from_secs(7));
+    app.phones = vec![PhoneEntry {
+        num: 0,
+        name: "Laptop".to_string(),
+        mac: "AABBCC".to_string(),
+        connected: true,
+    }];
+    app.logs.push_back("12:00:00 >> 00 0a 03 14 01".to_string());
+
+    for mode in [ThemeMode::Light, ThemeMode::Dark] {
+        app.settings.data.theme = mode;
+        apply_theme(&ctx, mode);
+        for size in [Vec2::new(860.0, 620.0), Vec2::new(1060.0, 760.0)] {
+            for page in Page::ALL {
+                app.page = page;
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        paint_window_background(ctx);
+                        app.render_panels(ctx);
+                    },
+                );
+            }
+        }
+    }
+
+    // Summary row (Overview) must not wrap or overflow in English either.
+    apply_theme(&ctx, ThemeMode::Light);
+    app.page = Page::Overview;
+    for width in [860.0, 1060.0] {
+        let output = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 760.0))),
+                ..Default::default()
+            },
+            |ctx| app.render_panels(ctx),
+        );
+        let cards: Vec<Rect> = output
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                egui::Shape::Rect(rect)
+                    if rect.fill == Color32::WHITE && (rect.rect.height() - 106.0).abs() < 0.01 =>
+                {
+                    Some(rect.rect)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            cards.len(),
+            4,
+            "Four English summary cards at width {width}"
+        );
+        assert!(
+            cards
+                .iter()
+                .all(|c| (c.top() - cards[0].top()).abs() < 0.01 && c.right() <= width),
+            "English summary row wrapped or overflowed at width {width}"
+        );
+    }
+
+    app.set_language(Language::Vi);
+    assert!(!app.preset_options[0].label.is_ascii());
+    app.backend.shutdown_blocking();
 }

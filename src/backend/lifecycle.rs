@@ -153,11 +153,19 @@ impl BackendCore {
             *cached = None;
             lock(&self.peripherals).clear();
         }
-        let manager = Manager::new()
-            .await
-            .map_err(|e| BackendError::Runtime(format!("Không mở được Bluetooth: {}", e)))?;
+        let manager = Manager::new().await.map_err(|e| {
+            BackendError::Runtime(tr!(
+                "Không mở được Bluetooth: {}",
+                "Could not open Bluetooth: {}",
+                e
+            ))
+        })?;
         let adapters = manager.adapters().await.map_err(|e| {
-            BackendError::Runtime(format!("Không đọc được bộ thu Bluetooth: {}", e))
+            BackendError::Runtime(tr!(
+                "Không đọc được bộ thu Bluetooth: {}",
+                "Could not read Bluetooth adapters: {}",
+                e
+            ))
         })?;
         for adapter in adapters {
             if adapter.adapter_state().await.ok() == Some(CentralState::PoweredOn) {
@@ -166,7 +174,11 @@ impl BackendCore {
             }
         }
         Err(BackendError::Runtime(
-            "Hãy bật Bluetooth trên máy rồi thử lại.".to_string(),
+            tr!(
+                "Hãy bật Bluetooth trên máy rồi thử lại.",
+                "Turn on Bluetooth on this computer and try again."
+            )
+            .to_string(),
         ))
     }
 
@@ -206,7 +218,7 @@ impl BackendCore {
         }
         if has_any {
             self.emit_event(BackendEvent::Notice(
-                "Đã tìm thấy tai nghe đã ghép.".to_string(),
+                tr!("Đã tìm thấy tai nghe đã ghép.", "Found paired earbuds.").to_string(),
             ));
         }
         Ok(())
@@ -221,14 +233,20 @@ impl BackendCore {
             self.set_phase(ConnectionPhase::Scanning);
         }
         self.emit_event(BackendEvent::Notice(
-            "Đang quét Bluetooth trong 5 giây…".to_string(),
+            crate::i18n::notice::SCANNING.get().to_string(),
         ));
         let adapter = self.get_adapter().await?;
         let mut found = self.collect_known_devices(&adapter).await;
         adapter
             .start_scan(ScanFilter::default())
             .await
-            .map_err(|e| BackendError::Connection(format!("Không quét được Bluetooth: {e}")))?;
+            .map_err(|e| {
+                BackendError::Connection(tr!(
+                    "Không quét được Bluetooth: {}",
+                    "Could not scan Bluetooth: {}",
+                    e
+                ))
+            })?;
         for _ in 0..20 {
             if self.closing.load(Ordering::SeqCst) {
                 break;
@@ -250,13 +268,20 @@ impl BackendCore {
                 ConnectionPhase::Disconnected
             });
         }
-        self.emit_event(BackendEvent::Notice(format!(
+        self.emit_event(BackendEvent::Notice(tr!(
             "Tìm thấy {} tai nghe. {}",
+            "Found {} earbuds. {}",
             count,
             if count > 0 {
-                "Chọn thiết bị rồi kết nối."
+                tr!(
+                    "Chọn thiết bị rồi kết nối.",
+                    "Select a device, then connect."
+                )
             } else {
-                "Lấy tai nghe ra khỏi hộp và ghép trong Cài đặt Bluetooth."
+                tr!(
+                    "Lấy tai nghe ra khỏi hộp và ghép trong Cài đặt Bluetooth.",
+                    "Take the earbuds out of the case and pair them in Bluetooth settings."
+                )
             }
         )));
         Ok(())
@@ -270,7 +295,7 @@ impl BackendCore {
         self.set_connection_status(ConnectionStatus::Connecting);
         self.set_phase(ConnectionPhase::Scanning);
         self.emit_event(BackendEvent::Notice(
-            "Đang tự tìm và kết nối EarFun Air Pro 4…".into(),
+            crate::i18n::notice::AUTO_CONNECTING.get().into(),
         ));
         let result = async {
             let adapter = self.get_adapter().await?;
@@ -280,7 +305,7 @@ impl BackendCore {
                 adapter
                     .start_scan(ScanFilter::default())
                     .await
-                    .map_err(|e| BackendError::Connection(format!("Không quét được Bluetooth: {e}")))?;
+                    .map_err(|e| BackendError::Connection(tr!("Không quét được Bluetooth: {}", "Could not scan Bluetooth: {}", e)))?;
                 for _ in 0..8 {
                     if self.closing.load(Ordering::SeqCst) {
                         break;
@@ -300,7 +325,7 @@ impl BackendCore {
             self.emit_event(BackendEvent::Devices(found.into_iter().collect()));
             let address = target.ok_or_else(|| {
                 BackendError::Connection(
-                    "Đang chờ tai nghe. Lấy tai nghe ra khỏi hộp và bật Bluetooth. Nếu có nhiều tai nghe, chọn thiết bị một lần.".into(),
+                    tr!("Đang chờ tai nghe. Lấy tai nghe ra khỏi hộp và bật Bluetooth. Nếu có nhiều tai nghe, chọn thiết bị một lần.", "Waiting for earbuds. Take them out of the case and turn on Bluetooth. If you have several, select the device once.").into(),
                 )
             })?;
             self.connect_internal(&address, true).await
@@ -345,7 +370,7 @@ impl BackendCore {
             }
             let peripheral = peripheral.ok_or_else(|| {
                 BackendError::Connection(
-                    "Chưa thấy tai nghe. Lấy tai nghe ra khỏi hộp; ứng dụng sẽ tự thử lại.".into(),
+                    tr!("Chưa thấy tai nghe. Lấy tai nghe ra khỏi hộp; ứng dụng sẽ tự thử lại.", "Earbuds not found. Take them out of the case; the app will retry automatically.").into(),
                 )
             })?;
 
@@ -364,7 +389,7 @@ impl BackendCore {
                     self.set_phase(ConnectionPhase::OpeningBle);
                 }
                 if self.closing.load(Ordering::SeqCst) {
-                    return Err(BackendError::Connection("Đã dừng kết nối.".into()));
+                    return Err(BackendError::Connection(tr!("Đã dừng kết nối.", "Connection stopped.").into()));
                 }
 
                 // Dual-mode earbuds can be Connected on BR/EDR audio with no LE bearer yet.
@@ -375,9 +400,9 @@ impl BackendCore {
                     other => {
                         let detail = match other {
                             Ok(Err(e)) => e.to_string(),
-                            _ => "Kết nối Bluetooth quá thời gian chờ".into(),
+                            _ => tr!("Kết nối Bluetooth quá thời gian chờ", "Bluetooth connection timed out").into(),
                         };
-                        self.record("!", &format!("Mở kênh BLE: {detail}"));
+                        self.record("!", &tr!("Mở kênh BLE: {}", "Open BLE channel: {}", detail));
                     }
                 }
 
@@ -385,7 +410,7 @@ impl BackendCore {
                 let mut discovered = false;
                 for _ in 0..6 {
                     if self.closing.load(Ordering::SeqCst) {
-                        return Err(BackendError::Connection("Đã dừng kết nối.".into()));
+                        return Err(BackendError::Connection(tr!("Đã dừng kết nối.", "Connection stopped.").into()));
                     }
                     match tokio::time::timeout(
                         Duration::from_secs(8),
@@ -405,11 +430,11 @@ impl BackendCore {
                 }
                 if !discovered {
                     if attempt == 0 {
-                        self.record("!", "Chưa khám phá được GATT; thử mở lại kênh BLE.");
+                        self.record("!", tr!("Chưa khám phá được GATT; thử mở lại kênh BLE.", "GATT not discovered yet; reopening the BLE channel."));
                         continue;
                     }
                     return Err(BackendError::Connection(
-                        "Không khám phá được dịch vụ BLE TW600 (service discovery timed out). Lấy tai nghe ra khỏi hộp, đóng EarFun Audio trên điện thoại và thử lại. Nếu vừa ghép lại trên Windows, cần đồng bộ cả khóa Bluetooth LE giữa hai hệ điều hành.".into(),
+                        tr!("Không khám phá được dịch vụ BLE TW600 (service discovery timed out). Lấy tai nghe ra khỏi hộp, đóng EarFun Audio trên điện thoại và thử lại. Nếu vừa ghép lại trên Windows, cần đồng bộ cả khóa Bluetooth LE giữa hai hệ điều hành.", "Could not discover the TW600 BLE service (service discovery timed out). Take the earbuds out of the case, close EarFun Audio on your phone and try again. If you just re-paired on Windows, the Bluetooth LE keys must also be synced between both operating systems.").into(),
                     ));
                 }
 
@@ -427,15 +452,15 @@ impl BackendCore {
 
                 let (Some(tx_char), Some(rx_char)) = (tx_char, rx_char) else {
                     if attempt == 0 {
-                        self.record("!", "Chưa thấy dịch vụ GATT TW600, thử mở lại kênh BLE…");
+                        self.record("!", tr!("Chưa thấy dịch vụ GATT TW600, thử mở lại kênh BLE…", "TW600 GATT service not found; reopening the BLE channel…"));
                         self.emit_event(BackendEvent::Notice(
-                            "Đang mở kênh Bluetooth LE điều khiển tai nghe…".to_string(),
+                            crate::i18n::notice::OPENING_CHANNEL.get().to_string(),
                         ));
                         tokio::time::sleep(Duration::from_millis(500)).await;
                         continue;
                     }
                     return Err(BackendError::Connection(
-                        "Thiết bị chưa mở dịch vụ điều khiển TW600.".to_string(),
+                        tr!("Thiết bị chưa mở dịch vụ điều khiển TW600.", "The device has not exposed the TW600 control service.").to_string(),
                     ));
                 };
 
@@ -447,13 +472,13 @@ impl BackendCore {
                     tokio::time::timeout(Duration::from_secs(8), peripheral.subscribe(&rx_char))
                         .await
                         .map_err(|_| {
-                            BackendError::Connection("Đăng ký thông báo BLE quá thời gian chờ.".into())
+                            BackendError::Connection(tr!("Đăng ký thông báo BLE quá thời gian chờ.", "BLE notification subscription timed out.").into())
                         })?
                 {
                     if attempt == 0 {
-                        self.record("!", &format!("Mở lại kênh BLE sau lỗi: {}", e));
+                        self.record("!", &tr!("Mở lại kênh BLE sau lỗi: {}", "Reopening BLE channel after error: {}", e));
                         self.emit_event(BackendEvent::Notice(
-                            "Đang mở kênh Bluetooth LE điều khiển tai nghe…".to_string(),
+                            crate::i18n::notice::OPENING_CHANNEL.get().to_string(),
                         ));
                         tokio::time::sleep(Duration::from_millis(500)).await;
                         continue;
@@ -487,7 +512,7 @@ impl BackendCore {
                                 if !core.closing.load(Ordering::SeqCst)
                                     && core.session_epoch.load(Ordering::SeqCst) == next_epoch
                                 {
-                                    core.record("!", "Luồng thông báo BLE đã đóng.");
+                                    core.record("!", tr!("Luồng thông báo BLE đã đóng.", "BLE notification stream closed."));
                                     core.disconnect_for_session(next_epoch).await;
                                 }
                             }
@@ -512,8 +537,9 @@ impl BackendCore {
                         let upd = p::state(&version_reply);
                         let fw = upd.version.unwrap_or_default();
                         if !fw.starts_with("TW600-") {
-                            return Err(BackendError::Runtime(format!(
+                            return Err(BackendError::Runtime(tr!(
                                 "Firmware không xác nhận TW600: {}",
+                                "Firmware did not identify as TW600: {}",
                                 fw
                             )));
                         }
@@ -530,9 +556,9 @@ impl BackendCore {
                     }
                     Err(e) => {
                         if attempt == 0 {
-                            self.record("!", &format!("Mở lại kênh BLE sau lỗi: {}", e));
+                            self.record("!", &tr!("Mở lại kênh BLE sau lỗi: {}", "Reopening BLE channel after error: {}", e));
                             self.emit_event(BackendEvent::Notice(
-                                "Đang mở kênh Bluetooth LE điều khiển tai nghe…".to_string(),
+                                crate::i18n::notice::OPENING_CHANNEL.get().to_string(),
                             ));
                             continue;
                         }
@@ -541,13 +567,13 @@ impl BackendCore {
                 }
             }
             Err(BackendError::Connection(
-                "Không thể kết nối tới tai nghe.".to_string(),
+                tr!("Không thể kết nối tới tai nghe.", "Could not connect to the earbuds.").to_string(),
             ))
         })
         .await
         .unwrap_or_else(|_| {
             Err(BackendError::Connection(
-                "Kết nối BLE quá thời gian chờ; ứng dụng sẽ thử lại. Kiểm tra tai nghe và khóa ghép đôi dual boot.".into(),
+                tr!("Kết nối BLE quá thời gian chờ; ứng dụng sẽ thử lại. Kiểm tra tai nghe và khóa ghép đôi dual boot.", "BLE connection timed out; the app will retry. Check the earbuds and the dual-boot pairing keys.").into(),
             ))
         });
 

@@ -26,8 +26,9 @@ pub struct Plan {
 impl Plan {
     pub fn confirmation(&self) -> String {
         let actions: Vec<&str> = self.steps.iter().map(|s| s.title.as_str()).collect();
-        format!(
+        tr!(
             "{}. Tai nghe có thể ngắt nhạc hoặc khởi động lại; ứng dụng sẽ tự kết nối lại và kiểm tra kết quả. Tiếp tục?",
+            "{}. The earbuds may pause audio or restart; the app will reconnect and verify the result. Continue?",
             actions.join(" • ")
         )
     }
@@ -39,10 +40,11 @@ pub fn known(state: &DeviceState, keys: &[&str]) -> Result<Vec<(String, bool)>, 
         match state.get_bool(key) {
             Some(v) => out.push((key.to_string(), v)),
             None => {
-                return Err(
-                    "Chưa đọc đủ trạng thái tai nghe. Bấm Đọc lại trạng thái rồi thử lại."
-                        .to_string(),
+                return Err(tr!(
+                    "Chưa đọc đủ trạng thái tai nghe. Bấm Đọc lại trạng thái rồi thử lại.",
+                    "Earbud status is incomplete. Click Refresh status and try again."
                 )
+                .to_string())
             }
         }
     }
@@ -66,7 +68,7 @@ pub fn codec_step(values: &BTreeMap<String, bool>) -> Step {
         .map(|&k| (k.to_string(), *values.get(k).unwrap_or(&false)))
         .collect();
     Step {
-        title: "Áp dụng codec đã chọn".to_string(),
+        title: tr!("Áp dụng codec đã chọn", "Apply selected codecs").to_string(),
         setter: 46,
         query: 47,
         value: bits,
@@ -81,9 +83,11 @@ pub fn codecs(state: &DeviceState, wanted: &BTreeMap<String, bool>) -> Result<Pl
 
     for &k in CODECS {
         if !wanted.contains_key(k) {
-            return Err(
-                "Chưa đọc đủ trạng thái tai nghe. Bấm Đọc lại trạng thái rồi thử lại.".to_string(),
-            );
+            return Err(tr!(
+                "Chưa đọc đủ trạng thái tai nghe. Bấm Đọc lại trạng thái rồi thử lại.",
+                "Earbud status is incomplete. Click Refresh status and try again."
+            )
+            .to_string());
         }
     }
 
@@ -93,7 +97,11 @@ pub fn codecs(state: &DeviceState, wanted: &BTreeMap<String, bool>) -> Result<Pl
     let mut steps = Vec::new();
     if wanted_ldac && state_dual {
         steps.push(Step {
-            title: "Tắt kết nối hai thiết bị để dùng LDAC".to_string(),
+            title: tr!(
+                "Tắt kết nối hai thiết bị để dùng LDAC",
+                "Turn off multipoint to use LDAC"
+            )
+            .to_string(),
             setter: 39,
             query: 38,
             value: 0,
@@ -117,7 +125,7 @@ pub fn codecs(state: &DeviceState, wanted: &BTreeMap<String, bool>) -> Result<Pl
     ));
 
     Ok(Plan {
-        title: "Đổi codec Bluetooth".to_string(),
+        title: tr!("Đổi codec Bluetooth", "Change Bluetooth codec").to_string(),
         baseline,
         queries: vec![38, 47],
         steps,
@@ -142,7 +150,11 @@ pub fn dual(state: &DeviceState, on: bool) -> Result<Plan, String> {
         wanted.insert("ldac".to_string(), false);
         let step = codec_step(&wanted);
         steps.push(Step {
-            title: "Tắt LDAC để dùng hai thiết bị".to_string(),
+            title: tr!(
+                "Tắt LDAC để dùng hai thiết bị",
+                "Turn off LDAC to use multipoint"
+            )
+            .to_string(),
             setter: step.setter,
             query: step.query,
             value: step.value,
@@ -152,9 +164,9 @@ pub fn dual(state: &DeviceState, on: bool) -> Result<Plan, String> {
     if state_dual != on {
         steps.push(Step {
             title: if on {
-                "Bật kết nối hai thiết bị".to_string()
+                tr!("Bật kết nối hai thiết bị", "Turn on multipoint").to_string()
             } else {
-                "Tắt kết nối hai thiết bị".to_string()
+                tr!("Tắt kết nối hai thiết bị", "Turn off multipoint").to_string()
             },
             setter: 39,
             query: 38,
@@ -174,7 +186,7 @@ pub fn dual(state: &DeviceState, on: bool) -> Result<Plan, String> {
     }
 
     Ok(Plan {
-        title: "Đổi kết nối đa điểm".to_string(),
+        title: tr!("Đổi kết nối đa điểm", "Change multipoint").to_string(),
         baseline,
         queries: vec![38, 47],
         steps,
@@ -187,9 +199,13 @@ pub fn restart_setting(state: &DeviceState, key: &str, on: bool) -> Result<Plan,
     let step = match key {
         "le_audio" => Step {
             title: if on {
-                "Bật LE Audio".to_string()
+                tr!("Bật LE Audio", "Turn on LE Audio").to_string()
             } else {
-                "Dùng Bluetooth thông thường / Google Fast Pair".to_string()
+                tr!(
+                    "Dùng Bluetooth thông thường / Google Fast Pair",
+                    "Use standard Bluetooth / Google Fast Pair"
+                )
+                .to_string()
             },
             setter: 75,
             query: 76,
@@ -198,16 +214,22 @@ pub fn restart_setting(state: &DeviceState, key: &str, on: bool) -> Result<Plan,
         },
         "ear" => Step {
             title: if on {
-                "Bật nhận biết đeo tai".to_string()
+                tr!("Bật nhận biết đeo tai", "Turn on wear detection").to_string()
             } else {
-                "Tắt nhận biết đeo tai".to_string()
+                tr!("Tắt nhận biết đeo tai", "Turn off wear detection").to_string()
             },
             setter: 73,
             query: 74,
             value: u8::from(!on),
             wanted: vec![(key.to_string(), on)],
         },
-        _ => return Err("Thiết lập không có quy trình khởi động lại.".to_string()),
+        _ => {
+            return Err(tr!(
+                "Thiết lập không có quy trình khởi động lại.",
+                "This setting has no restart workflow."
+            )
+            .to_string())
+        }
     };
 
     let current = state.get_bool(key).unwrap();

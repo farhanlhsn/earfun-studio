@@ -97,12 +97,21 @@ async fn run_cmd_async(program: &str, args: &[&str]) -> Result<String, String> {
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
         .spawn()
-        .map_err(|_| format!("Không tìm thấy công cụ âm thanh hệ thống ({}).", program))?;
+        .map_err(|_| {
+            tr!(
+                "Không tìm thấy công cụ âm thanh hệ thống ({}).",
+                "System audio tool not found ({}).",
+                program
+            )
+        })?;
 
-    let stdout_pipe = child
-        .stdout
-        .take()
-        .ok_or_else(|| format!("Không mở được đầu ra của {}.", program))?;
+    let stdout_pipe = child.stdout.take().ok_or_else(|| {
+        tr!(
+            "Không mở được đầu ra của {}.",
+            "Could not open the output of {}.",
+            program
+        )
+    })?;
 
     let read_fut = async {
         let mut buf = Vec::new();
@@ -110,27 +119,44 @@ async fn run_cmd_async(program: &str, args: &[&str]) -> Result<String, String> {
             .take((MAX_SUBPROCESS_BYTES + 1) as u64)
             .read_to_end(&mut buf)
             .await
-            .map_err(|_| format!("Không đọc được phản hồi từ {}.", program))?;
-        let status = child
-            .wait()
-            .await
-            .map_err(|_| format!("Không hoàn tất được lệnh {}.", program))?;
+            .map_err(|_| {
+                tr!(
+                    "Không đọc được phản hồi từ {}.",
+                    "Could not read the response from {}.",
+                    program
+                )
+            })?;
+        let status = child.wait().await.map_err(|_| {
+            tr!(
+                "Không hoàn tất được lệnh {}.",
+                "Could not finish the {} command.",
+                program
+            )
+        })?;
         Ok::<(std::process::ExitStatus, Vec<u8>), String>((status, buf))
     };
 
     let (status, buf) = tokio::time::timeout(Duration::from_secs(3), read_fut)
         .await
-        .map_err(|_| format!("Công cụ âm thanh {} phản hồi quá thời gian chờ.", program))??;
+        .map_err(|_| {
+            tr!(
+                "Công cụ âm thanh {} phản hồi quá thời gian chờ.",
+                "Audio tool {} timed out.",
+                program
+            )
+        })??;
 
     if buf.len() > MAX_SUBPROCESS_BYTES {
-        return Err(format!(
+        return Err(tr!(
             "Dữ liệu trả về từ {} vượt giới hạn an toàn.",
+            "Output from {} exceeds the safety limit.",
             program
         ));
     }
     if !status.success() {
-        return Err(format!(
+        return Err(tr!(
             "Không thao tác được âm lượng qua {} (mã thoát {}).",
+            "Could not control volume via {} (exit code {}).",
             program,
             status.code().unwrap_or(-1)
         ));
@@ -146,13 +172,27 @@ pub async fn volume_async(mac: &str, percent: Option<u8>) -> Result<String, Stri
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let norm_mac = normalize_mac(mac)
-            .ok_or_else(|| "Chưa có địa chỉ tai nghe hợp lệ để đọc âm lượng đầu ra.".to_string())?;
+        let norm_mac = normalize_mac(mac).ok_or_else(|| {
+            tr!(
+                "Chưa có địa chỉ tai nghe hợp lệ để đọc âm lượng đầu ra.",
+                "No valid earbuds address to read the output volume."
+            )
+            .to_string()
+        })?;
         let dump_str = run_cmd_async("pw-dump", &[]).await?;
-        let objects: serde_json::Value = serde_json::from_str(&dump_str)
-            .map_err(|_| "Không phân tích được danh sách đầu ra PipeWire.".to_string())?;
+        let objects: serde_json::Value = serde_json::from_str(&dump_str).map_err(|_| {
+            tr!(
+                "Không phân tích được danh sách đầu ra PipeWire.",
+                "Could not parse the PipeWire output list."
+            )
+            .to_string()
+        })?;
         let sink = find_sink(&objects, mac).ok_or_else(|| {
-            "Chưa có đầu ra âm thanh EarFun. Kết nối tai nghe trong Cài đặt Bluetooth.".to_string()
+            tr!(
+                "Chưa có đầu ra âm thanh EarFun. Kết nối tai nghe trong Cài đặt Bluetooth.",
+                "No EarFun audio output yet. Connect the earbuds in Bluetooth settings."
+            )
+            .to_string()
         })?;
         if let Some(pct) = percent {
             let identity = run_cmd_async("wpctl", &["inspect", &sink])
@@ -162,7 +202,11 @@ pub async fn volume_async(mac: &str, percent: Option<u8>) -> Result<String, Stri
                 .map(|c| c.to_ascii_lowercase())
                 .collect::<String>();
             if !identity.contains(&norm_mac) {
-                return Err("Đầu ra âm thanh đã thay đổi. Hãy đọc lại âm lượng.".to_string());
+                return Err(tr!(
+                    "Đầu ra âm thanh đã thay đổi. Hãy đọc lại âm lượng.",
+                    "Audio output changed. Re-read the volume."
+                )
+                .to_string());
             }
             let clamped = pct.min(100);
             let vol_arg = format!("{}%", clamped);
@@ -177,14 +221,18 @@ pub async fn volume_async(mac: &str, percent: Option<u8>) -> Result<String, Stri
 
 #[cfg(target_os = "windows")]
 fn windows_volume(_mac: &str, _percent: Option<u8>) -> Result<String, String> {
-    Err("Điều chỉnh âm lượng đầu ra EarFun trong Cài đặt âm thanh Windows hoặc bằng nút cảm ứng tai nghe.".into())
+    Err(tr!(
+        "Điều chỉnh âm lượng đầu ra EarFun trong Cài đặt âm thanh Windows hoặc bằng nút cảm ứng tai nghe.",
+        "Adjust EarFun output volume in Windows Sound settings or with the earbud touch controls."
+    )
+    .into())
 }
 
 /// Validate external URI targets against an explicit allowlist and reject shell metacharacters.
 pub fn validate_external_target(target: &str) -> Result<&str, String> {
     let trimmed = target.trim();
     if trimmed.is_empty() || trimmed.len() > 512 {
-        return Err("Đường dẫn mở ngoài không hợp lệ.".to_string());
+        return Err(tr!("Đường dẫn mở ngoài không hợp lệ.", "Invalid external link.").to_string());
     }
     if trimmed.chars().any(|c| {
         c.is_control()
@@ -194,7 +242,11 @@ pub fn validate_external_target(target: &str) -> Result<&str, String> {
                 '"' | '\'' | '`' | '$' | '%' | '&' | '|' | ';' | '<' | '>' | '(' | ')' | '\\'
             )
     }) {
-        return Err("Đường dẫn chứa ký tự không an toàn.".to_string());
+        return Err(tr!(
+            "Đường dẫn chứa ký tự không an toàn.",
+            "Link contains unsafe characters."
+        )
+        .to_string());
     }
     if matches!(
         trimmed,
@@ -208,7 +260,11 @@ pub fn validate_external_target(target: &str) -> Result<&str, String> {
             return Ok(trimmed);
         }
     }
-    Err("Chỉ cho phép mở cài đặt hệ thống được phê duyệt hoặc liên kết HTTPS an toàn.".to_string())
+    Err(tr!(
+        "Chỉ cho phép mở cài đặt hệ thống được phê duyệt hoặc liên kết HTTPS an toàn.",
+        "Only approved system settings or safe HTTPS links can be opened."
+    )
+    .to_string())
 }
 
 fn spawn_and_reap(mut cmd: Command, err_context: &str) -> Result<(), String> {
@@ -228,7 +284,13 @@ pub fn open_bluetooth_settings() -> Result<(), String> {
     {
         let mut cmd = Command::new("gnome-control-center");
         cmd.arg("bluetooth");
-        spawn_and_reap(cmd, "Không mở được Cài đặt Bluetooth hệ thống")
+        spawn_and_reap(
+            cmd,
+            tr!(
+                "Không mở được Cài đặt Bluetooth hệ thống",
+                "Could not open system Bluetooth settings"
+            ),
+        )
     }
 }
 
@@ -241,7 +303,13 @@ pub fn open_sound_settings() -> Result<(), String> {
     {
         let mut cmd = Command::new("gnome-control-center");
         cmd.arg("sound");
-        spawn_and_reap(cmd, "Không mở được Cài đặt âm thanh hệ thống")
+        spawn_and_reap(
+            cmd,
+            tr!(
+                "Không mở được Cài đặt âm thanh hệ thống",
+                "Could not open system Sound settings"
+            ),
+        )
     }
 }
 
@@ -251,12 +319,18 @@ pub fn open_url_or_path(target: &str) -> Result<(), String> {
     {
         let mut cmd = Command::new("explorer.exe");
         cmd.arg(safe_target);
-        spawn_and_reap(cmd, "Không mở được liên kết")
+        spawn_and_reap(
+            cmd,
+            tr!("Không mở được liên kết", "Could not open the link"),
+        )
     }
     #[cfg(not(target_os = "windows"))]
     {
         let mut cmd = Command::new("xdg-open");
         cmd.arg(safe_target);
-        spawn_and_reap(cmd, "Không mở được liên kết")
+        spawn_and_reap(
+            cmd,
+            tr!("Không mở được liên kết", "Could not open the link"),
+        )
     }
 }

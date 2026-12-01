@@ -74,7 +74,7 @@ pub fn gesture_code(gesture: &str) -> Option<u8> {
 
 pub fn packet(vendor: u16, command: u16, payload: &[u8]) -> Result<Vec<u8>, String> {
     if payload.len() > 508 {
-        return Err("Gói Bluetooth quá dài".to_string());
+        return Err(tr!("Gói Bluetooth quá dài", "Bluetooth packet too long").to_string());
     }
     let mut out = Vec::with_capacity(4 + payload.len());
     out.extend_from_slice(&vendor.to_be_bytes());
@@ -173,10 +173,12 @@ pub fn decode(raw: &[u8]) -> Option<Reply> {
 
 pub fn gesture_packet(side: &str, gesture: &str, action: &str) -> Result<Vec<u8>, String> {
     if side != "L" && side != "R" {
-        return Err("Tai nghe không hợp lệ".to_string());
+        return Err(tr!("Tai nghe không hợp lệ", "Invalid earbud side").to_string());
     }
-    let g_code = gesture_code(gesture).ok_or_else(|| "Thao tác không hợp lệ".to_string())?;
-    let a_code = operation_code(action).ok_or_else(|| "Chức năng không hợp lệ".to_string())?;
+    let g_code = gesture_code(gesture)
+        .ok_or_else(|| tr!("Thao tác không hợp lệ", "Invalid gesture").to_string())?;
+    let a_code = operation_code(action)
+        .ok_or_else(|| tr!("Chức năng không hợp lệ", "Invalid function").to_string())?;
     let payload = if side == "L" {
         [g_code, a_code, 0, 0]
     } else {
@@ -187,7 +189,11 @@ pub fn gesture_packet(side: &str, gesture: &str, action: &str) -> Result<Vec<u8>
 
 pub fn equalizer(levels: &[i32]) -> Result<Vec<Vec<u8>>, String> {
     if levels.len() != 10 || levels.iter().any(|&x| !(-10..=10).contains(&x)) {
-        return Err("EQ cần 10 mức nguyên trong khoảng -10…10".to_string());
+        return Err(tr!(
+            "EQ cần 10 mức nguyên trong khoảng -10…10",
+            "EQ needs 10 integer levels from -10…10"
+        )
+        .to_string());
     }
     let mut packets = Vec::with_capacity(10);
     for (i, &f) in FREQUENCIES.iter().enumerate() {
