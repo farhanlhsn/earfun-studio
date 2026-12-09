@@ -14,7 +14,6 @@ name = "earfun-studio"
 path = "src/main.rs"
 
 [dependencies]
-btleplug = "0.11"
 chrono = "0.4"
 eframe = { version = "0.29", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 egui = "0.29"
@@ -24,6 +23,16 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "process", "io-util"] }
 uuid = "1.0"
+
+# btleplug 0.11.8 is the version validated on TW600 hardware for Windows and Ubuntu.
+# On macOS its CoreBluetooth backend panics when a device exposes the same service UUID
+# twice (TW600 has two Battery 0x180F services), killing the event thread so subscribe()
+# never resolves. 0.13.x fixes this (btleplug #487), so macOS uses it.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+btleplug = "0.11"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+btleplug = "0.13.5"
 
 # GNOME does not provide server-side decorations on Wayland. eframe disables
 # winit's defaults, so explicitly restore its Adwaita titlebar on Linux.
